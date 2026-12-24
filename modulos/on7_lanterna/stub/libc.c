@@ -5,3 +5,6 @@ void access(void){}
 void memcpy(void){}
 void strcmp(void){}
 void getuid(void){}
+void usleep(void){}
+void clock_gettime(void){}
+void __system_property_set(void){}

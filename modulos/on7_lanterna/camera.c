@@ -1,19 +1,31 @@
 /*
  * camera.msm8916.so (32 bits, HAL1) do Galaxy On7.
- * - Com o driver da camera no kernel: entrega tudo a biblioteca original.
- * - Sem ele: oferece so a lanterna (LED do SM5703), para o botao padrao do Android.
- *   So o proprio servico de camera consegue abrir esta "camera"; apps recebem a
- *   recusa normal de camera indisponivel.
+ *
+ * Com o driver da câmera no kernel, repassa tudo à biblioteca original, com duas diferenças:
+ * - a lanterna acende o LED (SM5703) direto. A original liga o sensor e o processador de
+ *   imagem inteiros só para isso: demora 3 s e gasta bateria enquanto a luz fica acesa;
+ * - se a câmera se recusa a abrir, reinicia o serviço dela (qcamerasvr) e tenta de novo. Ao
+ *   ligar o celular, esse serviço espera no máximo 500 ms pelo arquivo de cada sensor em /dev;
+ *   se o Android demora mais, o sensor fica de fora até o serviço ser reiniciado.
+ *
+ * Sem o driver, oferece só a lanterna: apps recebem a recusa normal de câmera indisponível.
  */
 typedef unsigned int u32; typedef unsigned short u16;
 extern int open(const char *, int, ...); extern int close(int); extern int write(int, const void *, unsigned);
-extern int access(const char *, int); extern u32 getuid(void);
+extern int access(const char *, int); extern u32 getuid(void); extern int usleep(u32);
+extern int clock_gettime(int, void *); extern int __system_property_set(const char *, const char *);
 extern void *dlopen(const char *, int); extern void *dlsym(void *, const char *);
-extern void *memcpy(void *, const void *, unsigned); extern int strcmp(const char *, const char *);
+extern int strcmp(const char *, const char *);
 extern int __android_log_print(int, const char *, const char *, ...);
-#define LOG(...) __android_log_print(4, "On7Lanterna", __VA_ARGS__)
+#define LOG(...) __android_log_print(4, "On7Camera", __VA_ARGS__)
+#ifndef LED
 #define LED "/sys/class/camera/flash/rear_flash"
+#endif
+#ifndef ORIGINAL
 #define ORIGINAL "/vendor/lib/hw/camera.on7original.so"
+#endif
+enum { INDISPONIVEL, APAGADA, ACESA };              /* torch_mode_status_t */
+enum { EBUSY_ = -16, ENODEV_ = -19, EINVAL_ = -22, ENOSYS_ = -38, EUSERS_ = -87, EIO_ = -5 };
 
 struct cb { void (*disp)(const struct cb *, int, int); void (*torch)(const struct cb *, const char *, int); };
 struct metodos { int (*open)(const void *, const char *, void **); };
@@ -31,6 +43,22 @@ _Static_assert(__builtin_offsetof(struct modulo, num) == 128 && sizeof(struct mo
 _Static_assert(__builtin_offsetof(struct disp, ops) == 64, "hw_device_t");
 
 static const struct cb *aviso;
+static struct modulo *orig;                          /* biblioteca original; nulo sem o driver */
+static struct { void *d; int (*fecha)(void *); } aberta[2];
+static int acesa;
+
+static void avisa(int estado) { if (aviso && aviso->torch) aviso->torch(aviso, "0", estado); }
+static int led(const char *v) {
+    int fd = open(LED, 1 /* O_WRONLY */);
+    if (fd < 0) { LOG("não abriu o LED"); return EIO_; }
+    int r = write(fd, v, 1);
+    close(fd);
+    if (r != 1) { LOG("o LED recusou o comando"); return EIO_; }
+    acesa = v[0] == '1';
+    return 0;
+}
+
+/* ---- câmera falsa: só informa que existe lanterna ---- */
 static const char PARAMS[] =
     "preview-size=1280x720;preview-size-values=1280x720,640x480,320x240;preview-format=yuv420sp;"
     "preview-format-values=yuv420sp,yuv420p;preview-frame-rate=30;preview-frame-rate-values=15,30;"
@@ -46,10 +74,9 @@ static const char PARAMS[] =
     "focal-length=3.7;horizontal-view-angle=60.0;vertical-view-angle=45.0;zoom-supported=false;zoom=0;"
     "max-zoom=0;zoom-ratios=100;max-num-focus-areas=0;max-num-metering-areas=0;"
     "max-num-detected-faces-hw=0;max-num-detected-faces-sw=0;recording-hint=false";
-
-/* ordem igual a camera_device_ops_t de hardware/camera.h */
+/* ordem igual à de camera_device_ops_t, em hardware/camera.h */
 static int zero() { return 0; }
-static int recusa() { return -38; /* ENOSYS */ }
+static int recusa() { return ENOSYS_; }
 static const char *le_params(void *d) { return PARAMS; }
 static const struct ops OPS = { {
     zero, zero, zero, zero, zero,      /* window, callbacks, enable, disable, enabled */
@@ -60,8 +87,13 @@ static const struct ops OPS = { {
     zero, zero, zero,                  /* send_command, release, dump */
 } };
 static struct disp dispositivo;
-
-/* o servico consulta com a identidade dele; app chega com a do app */
+static int falsa(const void *m, void **d) {
+    dispositivo.tag = ('H' << 24) | ('W' << 16) | ('D' << 8) | 'T';
+    dispositivo.version = 0x100; dispositivo.module = m; dispositivo.close = (int (*)(void *))zero; dispositivo.ops = &OPS;
+    *d = &dispositivo;
+    return 0;
+}
+/* o serviço consulta com a identidade dele; app chega com a do app */
 static int e_app(void) {
     void *(*self)(void) = 0; u32 (*uid)(void *) = 0;
     void *h = dlopen("libbinder.so", 2);
@@ -70,45 +102,97 @@ static int e_app(void) {
     return uid(self()) != getuid();
 }
 
-static int num(void) { return 1; }
-static int abre(const void *m, const char *id, void **d) {
-    *d = 0;
-    if (strcmp(id, "0")) return -22;
-    if (e_app()) { LOG("app pediu a camera: sem driver no kernel, so a lanterna funciona"); return -19; }
-    dispositivo.tag = ('H' << 24) | ('W' << 16) | ('D' << 8) | 'T';
-    dispositivo.version = 0x100; dispositivo.module = m; dispositivo.close = (int (*)(void *))zero; dispositivo.ops = &OPS;
-    *d = &dispositivo;
-    return 0;
+/* ---- câmera de verdade ---- */
+static int fecha(void *d) {
+    for (int i = 0; i < 2; i++) {
+        if (aberta[i].d != d) continue;
+        int (*f)(void *) = aberta[i].fecha;
+        ((struct disp *)d)->close = f;
+        int r = f(d);                                /* a original libera a memória de d */
+        aberta[i].d = 0;
+        if (i == 0) avisa(APAGADA);
+        return r;
+    }
+    return EINVAL_;
 }
+static int conserta(const char *id, void **d, int r) {
+    static int ultimo = -1000, vezes;
+    int t[2] = { 0, 0 };
+    clock_gettime(1 /* CLOCK_MONOTONIC */, t);
+    /* ocupada não é defeito; e com outra câmera em uso, reiniciar o serviço a derrubaria */
+    if (r == EBUSY_ || r == EUSERS_ || aberta[0].d || aberta[1].d || t[0] - ultimo < 20) return r;
+    ultimo = t[0];
+    LOG("câmera %s não abriu (%d): reiniciando o qcamerasvr", id, r);
+    __system_property_set("ctl.restart", "qcamerasvr");
+    for (int i = 0; i < 10 && r; i++) {
+        usleep(i ? 400000 : 900000);
+        *d = 0;
+        r = orig->methods->open(orig, id, d);
+    }
+    LOG(r ? "câmera %s continua sem abrir (%d)" : "câmera %s abriu depois do conserto (%d)", id, r);
+    /* para conferir depois: getprop debug.on7.camera */
+    vezes++;
+    char v[] = "00 ok"; v[0] += vezes / 10 % 10; v[1] += vezes % 10;
+    if (r) { v[3] = 'n'; v[4] = 'o'; }
+    __system_property_set("debug.on7.camera", v);
+    return r;
+}
+static int abre(const void *m, const char *id, void **d) {
+    static int primeira = 1;
+    int n = id[0] - '0', p;
+    *d = 0;
+    if (n < 0 || n > 1 || id[1]) return EINVAL_;
+    if (!orig) {
+        if (n) return EINVAL_;
+        if (e_app()) { LOG("app pediu a câmera: sem driver no kernel, só a lanterna funciona"); return ENODEV_; }
+        return falsa(m, d);
+    }
+    if (n == 0) { if (acesa) led("0"); avisa(INDISPONIVEL); }
+    int r = orig->methods->open(orig, id, d);
+    if (r) r = conserta(id, d, r);
+    if (!r && !*d) r = ENODEV_;
+    p = primeira && n == 0;
+    if (p) primeira = 0;
+    if (!r) {
+        struct disp *x = *d;
+        aberta[n].fecha = x->close; aberta[n].d = x; x->close = fecha;
+        return 0;
+    }
+    if (n == 0) avisa(APAGADA);
+    /* a primeira abertura é a do Android perguntando se há flash, e ele guarda a resposta até
+       reiniciar: não deixa uma falha da câmera desativar também a lanterna */
+    if (p && !e_app()) return falsa(m, d);
+    return r;
+}
+
+/* ---- tabela do módulo ---- */
+static int num(void) { return orig ? orig->num() : 1; }
 static int guarda_cb(const struct cb *c) { aviso = c; return 0; }
 static int dados(int id, struct info *i) {
-    if (id != 0) return -22;
-    i->facing = 0; i->orientation = 90; i->device_version = 0x100; /* HAL1, o unico que a ROM aceita */
+    if (orig) { int r = orig->info(id, i); if (r) return r; }
+    else if (id != 0) return EINVAL_;
+    else { i->facing = 0; i->orientation = 90; }
+    i->device_version = 0x100;                       /* HAL1, o único que a ROM aceita */
     i->meta = 0; i->cost = 100; i->conf = 0; i->nconf = 0;
     return 0;
 }
 static int lanterna(const char *id, _Bool liga) {
-    if (strcmp(id, "0")) return -22;
-    int fd = open(LED, 1 /* O_WRONLY */);
-    if (fd < 0) { LOG("nao abriu o LED"); return -5; }
-    int r = write(fd, liga ? "1" : "0", 1);
-    close(fd);
-    if (r != 1) { LOG("o LED recusou o comando"); return -5; }
-    if (aviso && aviso->torch) aviso->torch(aviso, "0", liga ? 2 : 1);
-    return 0;
+    if (strcmp(id, "0")) return strcmp(id, "1") ? EINVAL_ : ENOSYS_;
+    if (aberta[0].d) return EBUSY_;
+    int r = led(liga ? "1" : "0");
+    if (!r) avisa(liga ? ACESA : APAGADA);
+    return r;
 }
 static struct metodos met = { abre };
 __attribute__((visibility("default"))) struct modulo HMI = {
     .tag = ('H' << 24) | ('W' << 16) | ('M' << 8) | 'T', .api = 0x204, .hal = 0x100, .id = "camera",
-    .name = "On7 lanterna", .author = "on7", .methods = &met,
+    .name = "On7 câmera e lanterna", .author = "on7", .methods = &met,
     .num = num, .info = dados, .set_cb = guarda_cb, .torch = lanterna,
 };
 __attribute__((constructor)) static void escolhe(void) {
-    if (access("/dev/media0", 0) && access("/dev/media1", 0)) return; /* sem camera no kernel */
+    if (access("/dev/media0", 0) && access("/dev/media1", 0)) return; /* sem câmera no kernel */
     void *h = dlopen(ORIGINAL, 2 /* RTLD_NOW */);
-    struct modulo *o = h ? dlsym(h, "HMI") : 0;
-    if (!o) { LOG("nao carregou a biblioteca original"); return; }
-    memcpy(&HMI, o, sizeof HMI);
-    LOG("driver da camera presente: usando a biblioteca original");
+    orig = h ? dlsym(h, "HMI") : 0;
+    if (!orig) LOG("não carregou a biblioteca original: só a lanterna funciona");
 }
 __attribute__((visibility("hidden"))) void __aeabi_unwind_cpp_pr0(void) {}

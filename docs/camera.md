@@ -27,11 +27,36 @@ Os drivers só enxergam o formato de 64 bits. O JPEG tem uma camada própria, re
 | `camera.c` | busca de bits em variável de 32 bits | leria memória vizinha |
 | cabeçalhos `COMPAT` | estruturas duplicadas e diferentes | removidas, com um único formato |
 
+## A câmera que às vezes não abria
+
+Mesmo com o kernel certo, em um de três reinícios a câmera traseira e a lanterna não funcionaram.
+
+**Causa.** Ao ligar, o serviço da câmera (`mm-qcamera-daemon`) reconhece os sensores e procura os arquivos deles em `/dev`. Quem cria esses arquivos é o `ueventd`, do Android. O serviço tenta abrir cada um 100 vezes, com 5 ms entre as tentativas, e desiste depois de 500 ms. Se o celular está ocupado e o arquivo demora mais, o sensor fica de fora até o serviço ser reiniciado.
+
+**Efeito em cadeia.** Nesse mesmo momento, o Android abre a câmera para saber se há flash e guarda a resposta até reiniciar. Com a falha, ele registra "sem flash", e a lanterna para de funcionar mesmo que a câmera volte.
+
+**Sinais.**
+
+- no `dmesg`: `camera_check_event_status : event_data status out of bounds`, com `0X10001`
+- no `logcat`: `module_sensor_start_session:1063 failed`
+- em `dumpsys media.camera`: `Has a flash unit: false` na câmera traseira
+
+**Correção.** O módulo `on7_lanterna` entra no lugar da biblioteca da câmera e repassa tudo à original. Se a câmera se recusa a abrir, ele reinicia o serviço e tenta de novo, o que leva cerca de 2 segundos. `getprop debug.on7.camera` mostra quantos consertos houve desde que o celular ligou.
+
+**Como reproduzir.** `modulos/on7_lanterna/testes/defeito.sh` esconde o arquivo do sensor traseiro enquanto o serviço liga. Sem o módulo, a câmera é recusada; com ele, abre.
+
+Não se sabe se esta era a causa das falhas no kernel antigo de 32 bits, mas o serviço é o mesmo e o sintoma também.
+
+## Lanterna sem ligar a câmera
+
+A biblioteca original acende a lanterna ligando o sensor e o processador de imagem inteiros, que ficam trabalhando enquanto a luz está acesa. O módulo escreve direto no LED: o tempo até acender caiu de 3,3 s para 8 ms, e ela não depende mais do serviço da câmera.
+
 ## Como os formatos foram descobertos
 
 - `kernel/layout/sonda.c` e `compara.py` comparam cada estrutura em 32 e 64 bits.
 - `camera/analise/ioctls.py` e `ioctls_jpeg.py` listam os comandos usados por uma biblioteca.
 - `camera/analise/chamadas.py` mostra o código em volta de cada comando.
+- `camera/analise/trecho.py` desmonta um trecho de biblioteca, com nomes de funções e textos.
 - `camera/analise/sensores.py` decodifica a sequência de ligar e desligar dos sensores.
 
 Os scripts de `analise/` precisam dos pacotes Python `pyelftools` e `capstone`.
@@ -48,4 +73,4 @@ Falhas de conversão aparecem no `dmesg` com o prefixo `cam_compat32:`.
 
 ## Resultado
 
-No kernel antigo de 32 bits, a câmera quase nunca abria e raramente tirava foto. No primeiro teste em 64 bits, abriu nas 4 tentativas e salvou uma foto completa de 4128x3096, sem falha de conversão. Foto frontal, flash, vídeo e uso prolongado ainda não foram testados.
+No kernel antigo de 32 bits, a câmera quase nunca abria e raramente tirava foto. No primeiro teste em 64 bits, abriu nas 4 tentativas e salvou uma foto completa de 4128x3096, sem falha de conversão. A falha ao ligar, descrita acima, apareceu dois reinícios depois e foi corrigida no módulo. Foto frontal, flash, vídeo e uso prolongado ainda não foram testados.

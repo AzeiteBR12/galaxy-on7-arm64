@@ -45,7 +45,7 @@ Teste com dois programas disputando o armazenamento (`medidas/disputa.sh`) e lei
 ## Módulos do Magisk
 
 - **`on7_ram`**: esvazia a lista do PinnerService, que prendia cerca de 100 MB de RAM. O `system.prop` faz o Android compilar em modo leve os apps usados por outros. No microG, a leitura a cada abertura caiu de 115 para 48 MB.
-- **`on7_lanterna`**: biblioteca de câmera que oferece só a lanterna quando o kernel não tem câmera. Se `/dev/media0` ou `/dev/media1` existir, ela entrega tudo à biblioteca original.
+- **`on7_lanterna`**: acende a lanterna direto no LED e conserta a câmera que não abre. Repassa o resto à biblioteca original e, sem o driver da câmera no kernel, oferece só a lanterna. Veja [camera.md](camera.md). Para instalar, compile com `compila.sh` (ou use o pacote da versão), copie `camera.msm8916.so`, `module.prop`, `service.sh` e `instala.sh` para uma pasta do celular e rode `su -mm -c "sh /caminho/instala.sh"`. Funciona porque o SELinux desta ROM está em modo permissivo.
 
 ## Medidas
 
