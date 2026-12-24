@@ -1,0 +1,3 @@
+# apps cujo código é usado por outros (microG) ficam em modo leve: cada abertura lê 48 MB em vez de 115 MB
+# para voltar ao padrão: apagar esta linha, reiniciar e rodar: cmd package compile -m speed -f app.revanced.android.gms
+pm.dexopt.shared=quicken

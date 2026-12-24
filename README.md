@@ -1,0 +1,74 @@
+# Galaxy On7 on arm64
+
+**English** | [Português (Brasil)](README.pt-BR.md)
+
+A 64-bit kernel for the Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 410), with a hybrid Android 10: the system stays 32-bit and uses little RAM, while arm64-only apps also run.
+
+> **Warning:** these scripts write to partitions and were tested on a single device, running unofficial LineageOS 17.1 with bootloader G600FYVJU1BPL3. A mistake can leave the phone unable to boot. Back up `boot` and `recovery` before you start.
+
+## What works
+
+| Part | Status |
+|---|---|
+| Screen, touch, sound, Wi-Fi, Bluetooth, SIM/LTE, charging, USB | works |
+| arm64 apps on 32-bit Android | works (tested with Firefox arm64) |
+| TWRP with the arm64 kernel | works |
+| Camera: preview on both, photos with the rear one | works |
+| Camera: front photos, flash and video | not tested yet |
+| Torch when the camera driver is present | works, but takes about 3 s to turn on |
+
+## Documentation
+
+The guides and code comments are in Brazilian Portuguese:
+
+- [Kernel changes](docs/kernel.md)
+- [64-bit camera](docs/camera.md)
+- [Android tweaks](docs/celular.md)
+- [Installing and reverting](docs/instalar.md)
+
+## Folders
+
+- `kernel/`: the kernel changes as patches, with scripts to fetch the base and build
+- `imagens/`: builds `boot` and `recovery`; `grava.sh` only writes if the file checksum matches, then reads the partition back
+- `camera/`: swaps the kernel in the image, collects diagnostics and analyses the libraries
+- `twrp64/`: test image that chooses between Android and TWRP with Volume Up
+- `hibrido/`: scripts that add the 64-bit parts to Android; the parts are in the release package
+- `modulos/`: Magisk modules for the torch and for freeing RAM
+- `celular/`: `/data/adb/service.d` scripts: ZRAM, read-ahead, app autostart and storage wear alerts
+- `medidas/`: tools to measure storage reads and writes
+
+## Building the kernel
+
+You need Android's GCC 4.9 (`aarch64-linux-android-4.9`).
+
+```sh
+kernel/prepara.sh
+cd kernel
+GCC64=/path/to/gcc ./mk.sh msm8916_sec_defconfig VARIANT_DEFCONFIG=msm8916_sec_o7lte_swaopen_defconfig SELINUX_DEFCONFIG=selinux_defconfig
+GCC64=/path/to/gcc ./mk.sh -j4 Image.gz
+```
+
+## What is not here
+
+The camera libraries and the 64-bit graphics driver belong to Samsung and Qualcomm and carry no redistribution licence. The libraries already ship with the ROM; `hibrido.sh` downloads the driver.
+
+Prebuilt images are in the Releases, outside the git history. To rebuild them, place these in `imagens/`:
+
+- `boot-original.img` and `recovery-original.img`
+- `lk2nd-msm8916.img`
+- `teste-arm64.img`: lk2nd in the first 512 KB, followed by the Android boot image with the arm64 kernel
+
+## Authorship and credits
+
+The code and texts in this repository were written by **Claude**, by Anthropic, at the request of the repository's maintainer, who tested them on the device.
+
+The project only exists thanks to the work of:
+
+- [Galaxy-MSM8916](https://github.com/Galaxy-MSM8916/android_kernel_samsung_msm8916): kernel base, with code from Samsung, Qualcomm and Linux
+- [lk2nd](https://github.com/msm8916-mainline/lk2nd): the bootloader that makes a 64-bit kernel bootable
+- [LineageOS](https://github.com/LineageOS), [Asus-MSM8916](https://github.com/Asus-MSM8916) and [TheMuppets](https://github.com/TheMuppets): system and 64-bit parts
+- [TWRP](https://twrp.me) and [Magisk](https://github.com/topjohnwu/Magisk)
+
+## Licence
+
+GPL-2.0, the same as the kernel. See `LICENSE`.

@@ -1,0 +1,11 @@
+f377de99b85066c4b6cb0ad88f8a88d9a8e32f199995ae5a2f046ab3658c1d0f  /system/apex/com.android.runtime.release/javalib/core-oj.jar
+fdc92adac365d82d75fd389d2a8bc71d419720ac6f581f7a498bade172e6b85e  /system/apex/com.android.runtime.release/javalib/core-libart.jar
+8d6d993859beb1f667ef0784d71439895e69c099657b023f1195eb48e38c8209  /system/apex/com.android.runtime.release/javalib/okhttp.jar
+6ae16ce5b2da145d28c57d8ed12630f8ef41ef29b12f91549fcd338da7528092  /system/apex/com.android.runtime.release/javalib/bouncycastle.jar
+cae2a6e9babb6cc28368b29e2b27ad7a0e780896d798dd209d237245a74a03b7  /system/apex/com.android.runtime.release/javalib/apache-xml.jar
+b096f3a36cf45bfa37f66e42381749028556ca8bb9a324b572033aeaa3dd7370  /system/framework/framework.jar
+070df9eb13bf9452b5a9eea18c45b72a815607d1906b6b2848b36bb901a9356c  /system/framework/ext.jar
+3843202d0b9a3eb9cc9eb59cd8ef7acca079fe03c721447b829e9b49fb6b7fa5  /system/framework/telephony-common.jar
+fd58f86cd6b41eb3463581f863000b78ad0526a629763c61fe8c7360a10df172  /system/framework/voip-common.jar
+2c8a83044779705f2044f77a4552c0351911aec4b5fddaa50de15a5089f2f589  /system/framework/ims-common.jar
+4d85fea8b04a69d6c7d0e2565621a670b9279e06e36047870e568f88fa666d13  /system/framework/android.test.base.jar

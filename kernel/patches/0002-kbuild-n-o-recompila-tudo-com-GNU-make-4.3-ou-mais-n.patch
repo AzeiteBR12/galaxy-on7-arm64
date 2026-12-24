@@ -1,0 +1,41 @@
+From 99afad838d9eea49cd16cc5334695385d3aa9395 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 13:41:32 -0300
+Subject: [PATCH 2/3] =?UTF-8?q?kbuild:=20n=C3=A3o=20recompila=20tudo=20com?=
+ =?UTF-8?q?=20GNU=20make=204.3=20ou=20mais=20novo?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+O make mudou o tratamento de '#' em funções; sem isto, a comparação dos
+comandos salvos sempre falhava e cada compilação refazia o kernel inteiro.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ scripts/Kbuild.include | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/scripts/Kbuild.include b/scripts/Kbuild.include
+index 547e15da..d1adab89 100644
+--- a/scripts/Kbuild.include
++++ b/scripts/Kbuild.include
+@@ -3,6 +3,7 @@
+ 
+ # Convenient variables
+ comma   := ,
++pound   := \#
+ squote  := '
+ empty   :=
+ space   := $(empty) $(empty)
+@@ -209,7 +210,7 @@ endif
+ # >$< substitution to preserve $ when reloading .cmd file
+ # note: when using inline perl scripts [perl -e '...$$t=1;...']
+ # in $(cmd_xxx) double $$ your perl vars
+-make-cmd = $(subst \\,\\\\,$(subst \#,\\\#,$(subst $$,$$$$,$(call escsq,$(cmd_$(1))))))
++make-cmd = $(subst \\,\\\\,$(subst $(pound),$$(pound),$(subst $$,$$$$,$(call escsq,$(cmd_$(1))))))
+ 
+ # Find any prerequisites that is newer than target or that does not exist.
+ # PHONY targets skipped in both cases.
+-- 
+2.53.0
+

@@ -1,0 +1,17 @@
+# binários e imagens: contêm partes da Samsung, da Qualcomm e de outros projetos
+*.img
+*.so
+*.zip
+*.apk
+*.idsig
+*.gz
+/kernel/src/
+/kernel/out/
+/camera/log/
+/twrp64/seletor
+/twrp64/falso
+__pycache__/
+/medidas/rastro-*
+/medidas/marca-*
+/medidas/solta
+/medidas/carga

@@ -1,0 +1,6 @@
+id=on7_ram
+name=On7 RAM
+version=1
+versionCode=1
+author=on7
+description=Esvazia a lista do PinnerService (~100 MB travados)

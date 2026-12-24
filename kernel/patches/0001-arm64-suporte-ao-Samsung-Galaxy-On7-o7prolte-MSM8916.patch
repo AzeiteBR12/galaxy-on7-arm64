@@ -1,0 +1,2111 @@
+From 3386fb403d6ffcdee4ef4e8ec4b587380c3760c1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 13:41:32 -0300
+Subject: [PATCH 1/3] arm64: suporte ao Samsung Galaxy On7 (o7prolte, MSM8916)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Leva o kernel 3.10 do On7 para 64 bits, com o Android de 32 bits por cima:
+configurações arm64, árvore de dispositivos, ligação da placa sem o
+descritor de máquina do ARM de 32 bits, motivo de reinício, smp2p e tela.
+
+sec_restart_reason.c foi separado de sec_debug.c, da Samsung.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../msm8916/msm8916-sec-o7lte-swa-r01.dts     |  10 +
+ .../msm8916/msm8916-sec-o7lte-swa-r02.dts     |  10 +
+ .../msm8916/msm8916-sec-o7lte-swa-r03.dts     |  10 +
+ arch/arm/mach-msm/Makefile                    |   4 -
+ arch/arm64/Kconfig                            |  47 +-
+ arch/arm64/Makefile                           |  13 +
+ arch/arm64/boot/Makefile                      |   4 +
+ arch/arm64/boot/dts/samsung                   |   1 +
+ arch/arm64/configs/msm8916_sec_defconfig      | 586 ++++++++++++++++++
+ .../msm8916_sec_o7lte_swaopen_defconfig       |  80 +++
+ arch/arm64/configs/selinux_defconfig          |  25 +
+ arch/arm64/include/asm/sparsemem.h            |   9 +
+ arch/arm64/include/asm/unistd.h               |   2 +-
+ arch/arm64/include/asm/unistd32.h             |   2 +
+ block/blk-core.c                              |   2 +
+ drivers/base/dma-removed.c                    |   2 +-
+ drivers/block/loop.c                          |   1 -
+ drivers/devfreq/armbw-pm.c                    |  32 +
+ drivers/leds/sm5703_fled.c                    |   9 +
+ drivers/misc/sec_misc.c                       |   2 +
+ drivers/misc/sim_slot.h                       |   2 +
+ drivers/power/reset/msm-poweroff.c            |  11 +
+ drivers/sensors/k2hh.c                        |   2 +
+ drivers/soc/qcom/cache_dump.c                 |   2 +
+ drivers/soc/qcom/samsung/Makefile             |  13 +
+ .../soc/qcom/samsung}/sec-switch.c            |   0
+ drivers/soc/qcom/samsung/sec_board_arm64.c    |  79 +++
+ drivers/soc/qcom/samsung/sec_restart_reason.c |  90 +++
+ drivers/soc/qcom/smem.c                       |  12 +-
+ drivers/soc/qcom/smp2p.c                      |  56 +-
+ drivers/soc/qcom/smp2p_debug.c                |  26 +-
+ drivers/soc/qcom/smp2p_private.h              |  39 +-
+ drivers/soc/qcom/watchdog_v2.c                |   2 +
+ drivers/usb/gadget/f_fs.c                     |  23 +
+ .../include => drivers/video/msm/mdss}/dlog.h |   0
+ drivers/video/msm/mdss/dsi_v2.h               |   2 +
+ drivers/video/msm/mdss/mdss_dsi.h             |   2 +
+ drivers/video/msm/mdss/mdss_panel.h           |   2 +-
+ drivers/video/msm/mdss/mdss_qpic.h            |   2 +
+ .../samsung/ILI9881C_SKI550002/lm3632bl.c     |   3 +-
+ .../samsung/S6D7AA0X62_BV050HDM/lm3632bl.c    |   3 +-
+ fs/buffer.c                                   |   2 +
+ fs/dcache.c                                   |   8 +
+ fs/inode.c                                    |   8 +
+ include/linux/mm_types.h                      |   2 +
+ include/linux/sec_debug.h                     |   8 +
+ lib/lz4/Makefile                              |   4 +
+ lib/lzo/Makefile                              |   4 +
+ lib/lzo/lzodefs.h                             |   4 +-
+ 49 files changed, 1209 insertions(+), 53 deletions(-)
+ create mode 120000 arch/arm64/boot/dts/samsung
+ create mode 100644 arch/arm64/configs/msm8916_sec_defconfig
+ create mode 100644 arch/arm64/configs/msm8916_sec_o7lte_swaopen_defconfig
+ create mode 100644 arch/arm64/configs/selinux_defconfig
+ rename {arch/arm/mach-msm => drivers/soc/qcom/samsung}/sec-switch.c (100%)
+ create mode 100644 drivers/soc/qcom/samsung/sec_board_arm64.c
+ create mode 100644 drivers/soc/qcom/samsung/sec_restart_reason.c
+ rename {arch/arm/mach-msm/include => drivers/video/msm/mdss}/dlog.h (100%)
+
+diff --git a/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r01.dts b/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r01.dts
+index 7cf97ee3..17defe37 100755
+--- a/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r01.dts
++++ b/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r01.dts
+@@ -23,6 +23,16 @@
+ 	/*SEC BOARD REV TYPE...*/
+ 	qcom,board-id = <0xCE08FF01 1>;
+         /*parm1)[31:24]platform_id [23:16]qc_hw_id [15:8]national code [7:0] operator, param2)SEC hw-rev*/
++
++	/* Backed by pstore_reserve_mem (see msm8916-memory.dtsi) */
++	ramoops {
++		compatible = "ramoops";
++		android,ramoops-buffer-start = <0x9ff00000>;
++		android,ramoops-buffer-size = <0x100000>;
++		android,ramoops-console-size = <0x80000>;
++		android,ramoops-record-size = <0x20000>;
++		dump-oops;
++	};
+ };
+ 
+ &qcom_seecom {
+diff --git a/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r02.dts b/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r02.dts
+index 91079a32..a27cc2e0 100755
+--- a/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r02.dts
++++ b/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r02.dts
+@@ -23,6 +23,16 @@
+ 	/*SEC BOARD REV TYPE...*/
+ 	qcom,board-id = <0xCE08FF01 2>;
+         /*parm1)[31:24]platform_id [23:16]qc_hw_id [15:8]national code [7:0] operator, param2)SEC hw-rev*/
++
++	/* Backed by pstore_reserve_mem (see msm8916-memory.dtsi) */
++	ramoops {
++		compatible = "ramoops";
++		android,ramoops-buffer-start = <0x9ff00000>;
++		android,ramoops-buffer-size = <0x100000>;
++		android,ramoops-console-size = <0x80000>;
++		android,ramoops-record-size = <0x20000>;
++		dump-oops;
++	};
+ };
+ 
+ &qcom_seecom {
+diff --git a/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r03.dts b/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r03.dts
+index 0016b47f..28f8b24e 100755
+--- a/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r03.dts
++++ b/arch/arm/boot/dts/samsung/msm8916/msm8916-sec-o7lte-swa-r03.dts
+@@ -23,6 +23,16 @@
+ 	/*SEC BOARD REV TYPE...*/
+ 	qcom,board-id = <0xCE08FF01 3>;
+         /*parm1)[31:24]platform_id [23:16]qc_hw_id [15:8]national code [7:0] operator, param2)SEC hw-rev*/
++
++	/* Backed by pstore_reserve_mem (see msm8916-memory.dtsi) */
++	ramoops {
++		compatible = "ramoops";
++		android,ramoops-buffer-start = <0x9ff00000>;
++		android,ramoops-buffer-size = <0x100000>;
++		android,ramoops-console-size = <0x80000>;
++		android,ramoops-record-size = <0x20000>;
++		dump-oops;
++	};
+ };
+ 
+ &qcom_seecom {
+diff --git a/arch/arm/mach-msm/Makefile b/arch/arm/mach-msm/Makefile
+index 5e21cbb1..bb482d46 100644
+--- a/arch/arm/mach-msm/Makefile
++++ b/arch/arm/mach-msm/Makefile
+@@ -47,10 +47,6 @@ obj-$(CONFIG_MSM_PM) += ext-buck-control.o
+ 
+ CFLAGS_msm_vibrator.o += -Idrivers/staging/android
+ 
+-obj-$(CONFIG_SM5502_MUIC) += sec-switch.o
+-obj-$(CONFIG_SM5504_MUIC) += sec-switch.o
+-obj-$(CONFIG_SM5703_MUIC) += sec-switch.o
+-
+ obj-$(CONFIG_MSM_LPM_TEST) += test-lpm.o
+ 
+ 
+diff --git a/arch/arm64/Kconfig b/arch/arm64/Kconfig
+index 4f0e7bfd..c8105c64 100644
+--- a/arch/arm64/Kconfig
++++ b/arch/arm64/Kconfig
+@@ -212,7 +212,7 @@ config ARCH_MSM
+ 	select MSM_IRQ
+ 	select PINCTRL
+ 	select SOC_BUS
+-	select PCI
++	select PCI if !ARCH_MSM8916
+ 	select ARCH_HAS_CPUFREQ
+ 	select CPU_FREQ_MSM
+ 	select PM_OPP
+@@ -232,6 +232,51 @@ config ARCH_MSM8916
+ 	  This enables support for the MSM8916 chipset. If you dont
+ 	  know what do here, say N
+ 
++config SEC_O7_PROJECT
++	bool "Samsung O7 Project"
++	depends on ARCH_MSM8916
++	default n
++	help
++	  Support for the Samsung Galaxy On7 (MSM8916) running an
++	  AArch64 kernel.
++
++config MACH_O7_CHN_OPEN
++	bool "Samsung O7 China Open"
++	depends on SEC_O7_PROJECT
++	default n
++	help
++	  Support for Samsung O7 China Open device (SM-G6000).
++
++config MACH_O7_SWA_OPEN
++	bool "Samsung O7 SWA Open"
++	depends on SEC_O7_PROJECT
++	default n
++	help
++	  Support for Samsung O7 SWA Open device (SM-G600FY, On7 / On7 Pro).
++
++config SEC_PM
++	bool "Samsung TN PowerManagement Feature"
++	depends on ARCH_MSM8916
++	default n
++	help
++	  Samsung TN PowerManagement Feature.
++
++config RESTART_REASON_SEC_PARAM
++	bool "Save restart reason in SEC param partition"
++	depends on ARCH_MSM8916
++	default n
++	help
++	  Param partition can retain the values across reboot, hence this
++	  comes in handy backup, when restart reason saved in IMEM is lost.
++
++config USER_RESET_DEBUG
++	bool "Reset reason debug feature in user version"
++	depends on ARCH_MSM8916
++	default n
++	help
++	  Provides reset history log and /proc/reset_reason support in
++	  user builds.
++
+ config ARCH_MSM8994
+ 	bool "Enable Support for Qualcomm MSM8994"
+ 	depends on ARCH_MSM
+diff --git a/arch/arm64/Makefile b/arch/arm64/Makefile
+index 153e8545..b18beb42 100644
+--- a/arch/arm64/Makefile
++++ b/arch/arm64/Makefile
+@@ -11,6 +11,11 @@
+ # Copyright (C) 1995-2001 by Russell King
+ 
+ LDFLAGS_vmlinux	:=-p --no-undefined -X
++ifeq ($(CONFIG_ARCH_MSM8916),y)
++# Cortex-A53 r0p0: errata 843419 (ADRP) and 835769 (64-bit multiply-accumulate)
++LDFLAGS_vmlinux	+= --fix-cortex-a53-843419
++KBUILD_CFLAGS	+= $(call cc-option,-mfix-cortex-a53-835769)
++endif
+ CPPFLAGS_vmlinux.lds = -DTEXT_OFFSET=$(TEXT_OFFSET)
+ OBJCOPYFLAGS	:=-O binary -R .note -R .note.gnu.build-id -R .comment -S
+ GZFLAGS		:=-9
+@@ -21,6 +26,10 @@ KBUILD_DEFCONFIG := defconfig
+ 
+ KBUILD_CFLAGS	+= -mgeneral-regs-only
+ KBUILD_CFLAGS	+= -fno-pic
++ifeq ($(CONFIG_ARCH_MSM8916),y)
++# SMEM/RPM/peripheral memory is mapped as Device: unaligned accesses fault
++KBUILD_CFLAGS	+= -mstrict-align
++endif
+ ifeq ($(CONFIG_CPU_BIG_ENDIAN), y)
+ KBUILD_CPPFLAGS	+= -mbig-endian
+ AS		+= -EB
+@@ -74,7 +83,11 @@ zinstall install: vmlinux
+ 
+ dtbs: scripts
+ 	$(Q)$(MAKE) $(build)=$(boot)/dts dtbs
++ifeq ($(CONFIG_SEC_O7_PROJECT),y)
++	$(Q)$(MAKE) $(build)=$(boot)/dts/samsung/msm8916 dtbs
++else
+ 	$(Q)$(MAKE) $(build)=$(boot)/dts/qcom dtbs
++endif
+ 
+ PHONY += vdso_install
+ vdso_install:
+diff --git a/arch/arm64/boot/Makefile b/arch/arm64/boot/Makefile
+index 1c87f75f..c7e7682a 100644
+--- a/arch/arm64/boot/Makefile
++++ b/arch/arm64/boot/Makefile
+@@ -14,7 +14,11 @@
+ # Based on the ia64 boot/Makefile.
+ #
+ 
++ifeq ($(CONFIG_SEC_O7_PROJECT),y)
++include $(srctree)/arch/arm64/boot/dts/samsung/msm8916/Makefile
++else
+ include $(srctree)/arch/arm64/boot/dts/qcom/Makefile
++endif
+ 
+ targets := Image Image.gz
+ 
+diff --git a/arch/arm64/boot/dts/samsung b/arch/arm64/boot/dts/samsung
+new file mode 120000
+index 00000000..d2d22b7a
+--- /dev/null
++++ b/arch/arm64/boot/dts/samsung
+@@ -0,0 +1 @@
++../../../arm/boot/dts/samsung
+\ No newline at end of file
+diff --git a/arch/arm64/configs/msm8916_sec_defconfig b/arch/arm64/configs/msm8916_sec_defconfig
+new file mode 100644
+index 00000000..cf6f463b
+--- /dev/null
++++ b/arch/arm64/configs/msm8916_sec_defconfig
+@@ -0,0 +1,586 @@
++CONFIG_AUDIT=y
++CONFIG_HIGH_RES_TIMERS=y
++CONFIG_TASKSTATS=y
++CONFIG_TASK_XACCT=y
++CONFIG_TASK_IO_ACCOUNTING=y
++CONFIG_RCU_FANOUT=32
++CONFIG_IKCONFIG=y
++CONFIG_IKCONFIG_PROC=y
++CONFIG_LOG_BUF_SHIFT=18
++CONFIG_CGROUPS=y
++CONFIG_CGROUP_DEBUG=y
++CONFIG_CGROUP_FREEZER=y
++CONFIG_CGROUP_CPUACCT=y
++CONFIG_RESOURCE_COUNTERS=y
++CONFIG_CGROUP_SCHED=y
++CONFIG_RT_GROUP_SCHED=y
++CONFIG_SCHED_HMP=y
++CONFIG_NAMESPACES=y
++# CONFIG_UTS_NS is not set
++# CONFIG_PID_NS is not set
++CONFIG_RELAY=y
++CONFIG_BLK_DEV_INITRD=y
++CONFIG_RD_BZIP2=y
++CONFIG_RD_LZMA=y
++CONFIG_RD_LZ4=y
++CONFIG_PANIC_TIMEOUT=5
++# CONFIG_KALLSYMS_ALL is not set
++CONFIG_EMBEDDED=y
++# CONFIG_SLUB_DEBUG is not set
++CONFIG_PROFILING=y
++CONFIG_CC_STACKPROTECTOR_REGULAR=y
++CONFIG_PARTITION_ADVANCED=y
++CONFIG_IOSCHED_BFQ=y
++CONFIG_CGROUP_BFQIO=y
++CONFIG_ARCH_MSM=y
++CONFIG_ARCH_MSM8916=y
++CONFIG_SEC_PM=y
++CONFIG_SMP=y
++CONFIG_SCHED_MC=y
++CONFIG_NR_CPUS=4
++CONFIG_PREEMPT=y
++CONFIG_HZ_300=y
++CONFIG_ARMV7_COMPAT=y
++CONFIG_BALANCE_ANON_FILE_RECLAIM=y
++CONFIG_PROCESS_RECLAIM=y
++CONFIG_ZSMALLOC=y
++CONFIG_VM_MAX_READAHEAD=2048
++CONFIG_SECCOMP=y
++# CONFIG_CORE_DUMP_DEFAULT_ELF_HEADERS is not set
++CONFIG_COMPAT=y
++CONFIG_PM_AUTOSLEEP=y
++CONFIG_PM_WAKELOCKS=y
++CONFIG_PM_WAKELOCKS_LIMIT=0
++# CONFIG_PM_WAKELOCKS_GC is not set
++CONFIG_PM_RUNTIME=y
++CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y
++CONFIG_CPU_FREQ=y
++CONFIG_CPU_FREQ_GOV_POWERSAVE=y
++CONFIG_CPU_FREQ_GOV_INTERACTIVE=y
++CONFIG_CPU_FREQ_GOV_BLU_ACTIVE=y
++CONFIG_CPU_FREQ_GOV_BIOSHOCK=y
++CONFIG_CPU_FREQ_GOV_LIONFISH=y
++CONFIG_CPU_IDLE=y
++CONFIG_CPU_IDLE_MULTIPLE_DRIVERS=y
++CONFIG_NET=y
++CONFIG_PACKET=y
++CONFIG_UNIX=y
++CONFIG_XFRM_USER=y
++CONFIG_NET_KEY=y
++CONFIG_INET=y
++CONFIG_IP_MULTICAST=y
++CONFIG_IP_ADVANCED_ROUTER=y
++CONFIG_IP_MULTIPLE_TABLES=y
++CONFIG_IP_ROUTE_VERBOSE=y
++CONFIG_IP_PNP=y
++CONFIG_IP_PNP_DHCP=y
++CONFIG_INET_AH=y
++CONFIG_INET_ESP=y
++CONFIG_INET_IPCOMP=y
++# CONFIG_INET_XFRM_MODE_BEET is not set
++# CONFIG_INET_LRO is not set
++CONFIG_INET_DIAG_DESTROY=y
++CONFIG_TCP_CONG_ADVANCED=y
++CONFIG_DEFAULT_BIC=y
++CONFIG_IPV6_PRIVACY=y
++CONFIG_IPV6_ROUTER_PREF=y
++CONFIG_IPV6_ROUTE_INFO=y
++CONFIG_IPV6_OPTIMISTIC_DAD=y
++CONFIG_INET6_AH=y
++CONFIG_INET6_ESP=y
++CONFIG_INET6_IPCOMP=y
++CONFIG_IPV6_MIP6=y
++CONFIG_IPV6_MULTIPLE_TABLES=y
++CONFIG_IPV6_SUBTREES=y
++CONFIG_NETFILTER=y
++CONFIG_NF_CONNTRACK=y
++CONFIG_NF_CONNTRACK_EVENTS=y
++CONFIG_NF_CT_PROTO_DCCP=y
++CONFIG_NF_CT_PROTO_SCTP=y
++CONFIG_NF_CT_PROTO_UDPLITE=y
++CONFIG_NF_CONNTRACK_AMANDA=y
++CONFIG_NF_CONNTRACK_FTP=y
++CONFIG_NF_CONNTRACK_H323=y
++CONFIG_NF_CONNTRACK_IRC=y
++CONFIG_NF_CONNTRACK_NETBIOS_NS=y
++CONFIG_NF_CONNTRACK_PPTP=y
++CONFIG_NF_CONNTRACK_SANE=y
++CONFIG_NF_CONNTRACK_TFTP=y
++CONFIG_NF_CT_NETLINK=y
++CONFIG_NETFILTER_TPROXY=y
++CONFIG_NETFILTER_XT_TARGET_CLASSIFY=y
++CONFIG_NETFILTER_XT_TARGET_CONNMARK=y
++CONFIG_NETFILTER_XT_TARGET_HL=y
++CONFIG_NETFILTER_XT_TARGET_IDLETIMER=y
++CONFIG_NETFILTER_XT_TARGET_HARDIDLETIMER=y
++CONFIG_NETFILTER_XT_TARGET_LOG=y
++CONFIG_NETFILTER_XT_TARGET_MARK=y
++CONFIG_NETFILTER_XT_TARGET_NFLOG=y
++CONFIG_NETFILTER_XT_TARGET_NFQUEUE=y
++CONFIG_NETFILTER_XT_TARGET_NOTRACK=y
++CONFIG_NETFILTER_XT_TARGET_TEE=y
++CONFIG_NETFILTER_XT_TARGET_TPROXY=y
++CONFIG_NETFILTER_XT_TARGET_TRACE=y
++CONFIG_NETFILTER_XT_TARGET_TCPMSS=y
++CONFIG_NETFILTER_XT_MATCH_COMMENT=y
++CONFIG_NETFILTER_XT_MATCH_CONNLIMIT=y
++CONFIG_NETFILTER_XT_MATCH_CONNMARK=y
++CONFIG_NETFILTER_XT_MATCH_CONNTRACK=y
++CONFIG_NETFILTER_XT_MATCH_DSCP=y
++CONFIG_NETFILTER_XT_MATCH_ESP=y
++CONFIG_NETFILTER_XT_MATCH_HASHLIMIT=y
++CONFIG_NETFILTER_XT_MATCH_HELPER=y
++CONFIG_NETFILTER_XT_MATCH_IPRANGE=y
++CONFIG_NETFILTER_XT_MATCH_LENGTH=y
++CONFIG_NETFILTER_XT_MATCH_LIMIT=y
++CONFIG_NETFILTER_XT_MATCH_MAC=y
++CONFIG_NETFILTER_XT_MATCH_MARK=y
++CONFIG_NETFILTER_XT_MATCH_MULTIPORT=y
++CONFIG_NETFILTER_XT_MATCH_POLICY=y
++CONFIG_NETFILTER_XT_MATCH_PKTTYPE=y
++CONFIG_NETFILTER_XT_MATCH_QTAGUID=y
++CONFIG_NETFILTER_XT_MATCH_QUOTA=y
++CONFIG_NETFILTER_XT_MATCH_QUOTA2=y
++CONFIG_NETFILTER_XT_MATCH_QUOTA2_LOG=y
++CONFIG_NETFILTER_XT_MATCH_SOCKET=y
++CONFIG_NETFILTER_XT_MATCH_STATE=y
++CONFIG_NETFILTER_XT_MATCH_STATISTIC=y
++CONFIG_NETFILTER_XT_MATCH_STRING=y
++CONFIG_NETFILTER_XT_MATCH_TIME=y
++CONFIG_NETFILTER_XT_MATCH_U32=y
++CONFIG_NF_CONNTRACK_IPV4=y
++CONFIG_IP_NF_IPTABLES=y
++CONFIG_IP_NF_MATCH_AH=y
++CONFIG_IP_NF_MATCH_ECN=y
++CONFIG_IP_NF_MATCH_RPFILTER=y
++CONFIG_IP_NF_MATCH_TTL=y
++CONFIG_IP_NF_FILTER=y
++CONFIG_IP_NF_TARGET_REJECT=y
++CONFIG_NF_NAT_IPV4=y
++CONFIG_IP_NF_TARGET_MASQUERADE=y
++CONFIG_IP_NF_TARGET_NETMAP=y
++CONFIG_IP_NF_TARGET_REDIRECT=y
++CONFIG_IP_NF_MANGLE=y
++CONFIG_IP_NF_RAW=y
++CONFIG_IP_NF_SECURITY=y
++CONFIG_IP_NF_ARPTABLES=y
++CONFIG_IP_NF_ARPFILTER=y
++CONFIG_IP_NF_ARP_MANGLE=y
++CONFIG_NF_CONNTRACK_IPV6=y
++CONFIG_IP6_NF_IPTABLES=y
++CONFIG_IP6_NF_MATCH_RPFILTER=y
++CONFIG_IP6_NF_FILTER=y
++CONFIG_IP6_NF_TARGET_REJECT=y
++CONFIG_IP6_NF_MANGLE=y
++CONFIG_IP6_NF_RAW=y
++CONFIG_BRIDGE_NF_EBTABLES=y
++CONFIG_BRIDGE_EBT_BROUTE=y
++CONFIG_L2TP=y
++CONFIG_L2TP_DEBUGFS=y
++CONFIG_L2TP_V3=y
++CONFIG_L2TP_IP=y
++CONFIG_L2TP_ETH=y
++CONFIG_BRIDGE=y
++CONFIG_NET_SCHED=y
++CONFIG_NET_SCH_HTB=y
++CONFIG_NET_SCH_PRIO=y
++CONFIG_NET_SCH_INGRESS=y
++CONFIG_NET_CLS_BASIC=y
++CONFIG_NET_CLS_FW=y
++CONFIG_NET_CLS_U32=y
++CONFIG_CLS_U32_MARK=y
++CONFIG_NET_CLS_FLOW=y
++CONFIG_NET_EMATCH=y
++CONFIG_NET_EMATCH_CMP=y
++CONFIG_NET_EMATCH_NBYTE=y
++CONFIG_NET_EMATCH_U32=y
++CONFIG_NET_EMATCH_META=y
++CONFIG_NET_EMATCH_TEXT=y
++CONFIG_NET_CLS_ACT=y
++CONFIG_NET_ACT_MIRRED=y
++CONFIG_RMNET_DATA=y
++CONFIG_RMNET_DATA_FC=y
++CONFIG_RMNET_DATA_DEBUG_PKT=y
++CONFIG_SOCKEV_NLMCAST=y
++CONFIG_BT=y
++CONFIG_CFG80211=y
++CONFIG_NL80211_TESTMODE=y
++CONFIG_CFG80211_INTERNAL_REGDB=y
++CONFIG_NFC_QNCI=y
++CONFIG_IPC_ROUTER=y
++CONFIG_IPC_ROUTER_SECURITY=y
++CONFIG_CMA=y
++CONFIG_CMA_SIZE_MBYTES=8
++CONFIG_PROC_DEVICETREE=y
++CONFIG_ZRAM=y
++CONFIG_ZRAM_LZ4_COMPRESS=y
++CONFIG_BLK_DEV_LOOP=y
++CONFIG_BLK_DEV_LOOP_MIN_COUNT=16
++CONFIG_BLK_DEV_RAM=y
++CONFIG_SAMSUNG_JACK=y
++CONFIG_UID_SYS_STATS=y
++CONFIG_QSEECOM=y
++CONFIG_UID_CPUTIME=y
++CONFIG_SEC_MISC=y
++CONFIG_SCSI=y
++CONFIG_BLK_DEV_SD=y
++CONFIG_CHR_DEV_SCH=y
++CONFIG_SCSI_MULTI_LUN=y
++CONFIG_MD=y
++CONFIG_BLK_DEV_DM=y
++CONFIG_DM_CRYPT=y
++CONFIG_DM_REQ_CRYPT=y
++CONFIG_NETDEVICES=y
++CONFIG_DUMMY=y
++CONFIG_TUN=y
++CONFIG_KS8851=y
++CONFIG_MSM_RMNET_BAM=y
++CONFIG_PPP=y
++CONFIG_PPP_BSDCOMP=y
++CONFIG_PPP_DEFLATE=y
++CONFIG_PPP_FILTER=y
++CONFIG_PPP_MPPE=y
++CONFIG_PPP_MULTILINK=y
++CONFIG_PPPOE=y
++CONFIG_PPPOL2TP=y
++CONFIG_PPPOLAC=y
++CONFIG_PPPOPNS=y
++CONFIG_PPP_ASYNC=y
++CONFIG_PPP_SYNC_TTY=y
++CONFIG_USB_USBNET=y
++CONFIG_USB_NET_SMSC75XX=y
++CONFIG_USB_NET_SMSC95XX=y
++CONFIG_WCNSS_CORE=y
++CONFIG_WCNSS_CORE_PRONTO=y
++CONFIG_WCNSS_MEM_PRE_ALLOC=y
++CONFIG_WCNSS_REGISTER_DUMP_ON_BITE=y
++CONFIG_INPUT_POLLDEV=y
++CONFIG_INPUT_EVDEV=y
++CONFIG_TOUCH_DISABLER=y
++CONFIG_KEYBOARD_GPIO=y
++CONFIG_INPUT_JOYSTICK=y
++CONFIG_JOYSTICK_XPAD=y
++CONFIG_INPUT_TOUCHSCREEN=y
++CONFIG_INPUT_MISC=y
++CONFIG_INPUT_HBTP_INPUT=y
++CONFIG_INPUT_UINPUT=y
++CONFIG_INPUT_GPIO=y
++# CONFIG_VT is not set
++# CONFIG_DEVMEM is not set
++# CONFIG_DEVKMEM is not set
++CONFIG_SERIAL_MSM_HSL=y
++CONFIG_SERIAL_MSM_HSL_CONSOLE=y
++CONFIG_SERIAL_MSM_SMD=y
++CONFIG_HW_RANDOM_MSM=y
++CONFIG_MSM_SMD_PKT=y
++CONFIG_I2C=y
++CONFIG_I2C_CHARDEV=y
++CONFIG_I2C_GPIO=y
++CONFIG_I2C_MSM_V2=y
++CONFIG_SLIMBUS_MSM_NGD=y
++CONFIG_SPI=y
++CONFIG_SPI_QUP=y
++CONFIG_SPI_SPIDEV=y
++CONFIG_SPMI=y
++CONFIG_SPMI_MSM_PMIC_ARB=y
++CONFIG_MSM_QPNP_INT=y
++CONFIG_USE_PINCTRL_IRQ=y
++CONFIG_PINCTRL_MSM_TLMM=y
++CONFIG_DEBUG_GPIO=y
++CONFIG_GPIO_SYSFS=y
++CONFIG_GPIO_QPNP_PIN=y
++CONFIG_POWER_RESET_MSM=y
++CONFIG_MSM_DLOAD_MODE=y
++CONFIG_QCOM_HARDREBOOT_IMPLEMENTATION=y
++CONFIG_MSM_PM=y
++CONFIG_SENSORS_QPNP_ADC_VOLTAGE=y
++CONFIG_SENSORS_QPNP_ADC_CURRENT=y
++CONFIG_SENSORS_QPNP_CURRENT_MONITOR=y
++CONFIG_THERMAL=y
++CONFIG_THERMAL_TSENS8974=y
++CONFIG_THERMAL_MONITOR=y
++CONFIG_THERMAL_QPNP=y
++CONFIG_THERMAL_QPNP_ADC_TM=y
++CONFIG_REGULATOR=y
++CONFIG_REGULATOR_FIXED_VOLTAGE=y
++CONFIG_REGULATOR_PROXY_CONSUMER=y
++CONFIG_REGULATOR_FAN53555=y
++CONFIG_REGULATOR_MEM_ACC=y
++CONFIG_REGULATOR_ONSEMI_NCP6335D=y
++CONFIG_REGULATOR_TPS65132=y
++CONFIG_REGULATOR_STUB=y
++CONFIG_REGULATOR_RPM_SMD=y
++CONFIG_REGULATOR_QPNP=y
++CONFIG_REGULATOR_SPM=y
++CONFIG_REGULATOR_CPR=y
++CONFIG_MEDIA_SUPPORT=y
++CONFIG_MEDIA_CAMERA_SUPPORT=y
++CONFIG_MEDIA_RADIO_SUPPORT=y
++CONFIG_MEDIA_CONTROLLER=y
++CONFIG_VIDEO_V4L2_SUBDEV_API=y
++CONFIG_VIDEOBUF2_MSM_MEM=y
++CONFIG_V4L_PLATFORM_DRIVERS=y
++CONFIG_MSM_CAMERA_SENSOR=y
++CONFIG_MSM_CPP=y
++CONFIG_MSM_CCI=y
++CONFIG_MSM_CSI30_HEADER=y
++CONFIG_MSM_CSIPHY=y
++CONFIG_MSM_CSID=y
++CONFIG_MSM_EEPROM=y
++CONFIG_MSM_ISPIF=y
++CONFIG_MSMB_JPEG=y
++CONFIG_MSM_VIDC_V4L2=y
++CONFIG_RADIO_IRIS=y
++CONFIG_RADIO_IRIS_TRANSPORT=y
++CONFIG_MSM_KGSL=y
++CONFIG_KGSL_PER_PROCESS_PAGE_TABLE=y
++CONFIG_FB=y
++CONFIG_FB_VIRTUAL=y
++CONFIG_FB_MSM=y
++# CONFIG_FB_MSM_BACKLIGHT is not set
++CONFIG_FB_MSM_MDSS=y
++CONFIG_FB_MSM_MDSS_WRITEBACK=y
++CONFIG_FB_MSM_MDSS_SAMSUNG=y
++CONFIG_BACKLIGHT_LCD_SUPPORT=y
++# CONFIG_BACKLIGHT_GENERIC is not set
++CONFIG_SOUND=y
++CONFIG_SND=y
++CONFIG_SND_USB_AUDIO=y
++CONFIG_SND_SOC=y
++CONFIG_SND_SOC_MSM8X16=y
++CONFIG_SAMSUNG_AUDIO=y
++CONFIG_HIDRAW=y
++CONFIG_UHID=y
++CONFIG_HID_A4TECH=y
++CONFIG_HID_ACRUX=y
++CONFIG_HID_APPLE=y
++CONFIG_HID_BELKIN=y
++CONFIG_HID_CHERRY=y
++CONFIG_HID_CHICONY=y
++CONFIG_HID_PRODIKEYS=y
++CONFIG_HID_CYPRESS=y
++CONFIG_HID_DRAGONRISE=y
++CONFIG_HID_EMS_FF=y
++CONFIG_HID_ELECOM=y
++CONFIG_HID_EZKEY=y
++CONFIG_HID_KEYTOUCH=y
++CONFIG_HID_KYE=y
++CONFIG_HID_UCLOGIC=y
++CONFIG_HID_WALTOP=y
++CONFIG_HID_GYRATION=y
++CONFIG_HID_TWINHAN=y
++CONFIG_HID_KENSINGTON=y
++CONFIG_HID_LCPOWER=y
++CONFIG_HID_LOGITECH=y
++CONFIG_HID_LOGITECH_DJ=y
++CONFIG_HID_MAGICMOUSE=y
++CONFIG_HID_MICROSOFT=y
++CONFIG_HID_MONTEREY=y
++CONFIG_HID_MULTITOUCH=y
++CONFIG_HID_NTRIG=y
++CONFIG_HID_ORTEK=y
++CONFIG_HID_PANTHERLORD=y
++CONFIG_HID_PETALYNX=y
++CONFIG_HID_PICOLCD=y
++CONFIG_HID_ROCCAT=y
++CONFIG_HID_SAMSUNG=y
++CONFIG_HID_SONY=y
++CONFIG_HID_SUNPLUS=y
++CONFIG_HID_GREENASIA=y
++CONFIG_HID_SMARTJOYPLUS=y
++CONFIG_HID_SYNAPTICS_BT=y
++CONFIG_HID_TOPSEED=y
++CONFIG_HID_THRUSTMASTER=y
++CONFIG_HID_WACOM=y
++CONFIG_HID_ZAGG=y
++CONFIG_HID_ZEROPLUS=y
++CONFIG_HID_ZYDACRON=y
++CONFIG_USB_ANNOUNCE_NEW_DEVICES=y
++CONFIG_USB_MON=y
++CONFIG_USB_EHCI_HCD=y
++CONFIG_USB_EHCI_EHSET=y
++CONFIG_USB_EHCI_MSM=y
++CONFIG_USB_EHCI_MSM_UICC=y
++CONFIG_USB_ICE40_HCD=y
++CONFIG_USB_ACM=y
++CONFIG_USB_CCID_BRIDGE=y
++CONFIG_USB_STORAGE=y
++CONFIG_USB_STORAGE_DATAFAB=y
++CONFIG_USB_STORAGE_FREECOM=y
++CONFIG_USB_STORAGE_ISD200=y
++CONFIG_USB_STORAGE_USBAT=y
++CONFIG_USB_STORAGE_SDDR09=y
++CONFIG_USB_STORAGE_SDDR55=y
++CONFIG_USB_STORAGE_JUMPSHOT=y
++CONFIG_USB_STORAGE_ALAUDA=y
++CONFIG_USB_STORAGE_ONETOUCH=y
++CONFIG_USB_STORAGE_KARMA=y
++CONFIG_USB_STORAGE_CYPRESS_ATACB=y
++CONFIG_USB_STORAGE_DETECT=y
++CONFIG_USB_HOST_NOTIFY=y
++CONFIG_USB_NOTIFY_LAYER=y
++CONFIG_USB_NOTIFIER=y
++CONFIG_USB_SERIAL=y
++CONFIG_USB_SERIAL_PL2303=y
++CONFIG_USB_SERIAL_CSVT=y
++CONFIG_USB_EHSET_TEST_FIXTURE=y
++CONFIG_USB_PHY=y
++CONFIG_USB_GADGET=y
++CONFIG_USB_GADGET_DEBUG_FILES=y
++CONFIG_USB_GADGET_DEBUG_FS=y
++CONFIG_USB_CI13XXX_MSM=y
++CONFIG_USB_G_ANDROID=y
++CONFIG_USB_ANDROID_SAMSUNG_COMPOSITE=y
++CONFIG_USB_DUN_SUPPORT=y
++CONFIG_USB_NCM_SUPPORT_MTU_CHANGE=y
++CONFIG_MMC=y
++CONFIG_MMC_PERF_PROFILING=y
++CONFIG_MMC_UNSAFE_RESUME=y
++CONFIG_MMC_CLKGATE=y
++CONFIG_MMC_EMBEDDED_SDIO=y
++CONFIG_MMC_PARANOID_SD_INIT=y
++CONFIG_MMC_BLOCK_MINORS=32
++CONFIG_MMC_BLOCK_DEFERRED_RESUME=y
++CONFIG_MMC_SUPPORT_BKOPS_MODE=y
++CONFIG_MMC_BKOPS_NODE_UID=1000
++CONFIG_MMC_BKOPS_NODE_GID=1001
++CONFIG_MMC_SDHCI=y
++CONFIG_MMC_SDHCI_PLTFM=y
++CONFIG_MMC_SDHCI_MSM=y
++CONFIG_LEDS_GPIO=y
++CONFIG_LEDS_QPNP=y
++CONFIG_LEDS_TRIGGERS=y
++CONFIG_SWITCH=y
++CONFIG_RTC_CLASS=y
++CONFIG_RTC_DRV_QPNP=y
++CONFIG_DMADEVICES=y
++CONFIG_QCOM_SPS_DMA=y
++CONFIG_UIO=y
++CONFIG_UIO_MSM_SHAREDMEM=y
++CONFIG_STAGING=y
++CONFIG_ANDROID=y
++CONFIG_ANDROID_BINDER_IPC=y
++CONFIG_ASHMEM=y
++CONFIG_ANDROID_LOGGER=y
++CONFIG_ANDROID_TIMED_GPIO=y
++CONFIG_ANDROID_LOW_MEMORY_KILLER=y
++CONFIG_ANDROID_INTF_ALARM_DEV=y
++CONFIG_ONESHOT_SYNC=y
++CONFIG_ION=y
++CONFIG_ION_MSM=y
++CONFIG_PRONTO_WLAN=y
++CONFIG_PRIMA_WLAN_LFR=y
++CONFIG_PRIMA_WLAN_OKC=y
++CONFIG_PRIMA_WLAN_11AC_HIGH_TP=y
++CONFIG_WLAN_FEATURE_11W=y
++CONFIG_QCOM_VOWIFI_11R=y
++CONFIG_ENABLE_LINUX_REG=y
++CONFIG_WLAN_OFFLOAD_PACKETS=y
++CONFIG_QCOM_TDLS=y
++CONFIG_SPS=y
++CONFIG_USB_BAM=y
++CONFIG_SPS_SUPPORT_NDP_BAM=y
++CONFIG_QPNP_POWER_ON=y
++CONFIG_QPNP_RESIN=y
++CONFIG_QPNP_REVID=y
++CONFIG_MSM_AVTIMER=y
++CONFIG_MSM_BUS_SCALING=y
++CONFIG_BUS_TOPOLOGY_ADHOC=y
++CONFIG_MSM_MDSS_PLL=y
++CONFIG_REMOTE_SPINLOCK_MSM=y
++CONFIG_MSM_IOMMU_V1=y
++CONFIG_MMU500_ACTIVE_PREFETCH_BUG_WITH_SECTION_MAPPING=y
++CONFIG_ADRENO_IDLER=y
++CONFIG_ARMBW_HWMON=y
++CONFIG_PWM=y
++CONFIG_PWM_QPNP=y
++CONFIG_SENSORS=y
++CONFIG_MSM_BAM_DMUX=y
++CONFIG_MSM_IPC_ROUTER_SMD_XPRT=y
++CONFIG_MSM_QMI_INTERFACE=y
++CONFIG_MSM_SMD=y
++CONFIG_MSM_SMD_DEBUG=y
++CONFIG_MSM_RPM_SMD=y
++CONFIG_MSM_RPM_LOG=y
++CONFIG_MSM_RPM_STATS_LOG=y
++CONFIG_MSM_RUN_QUEUE_STATS=y
++CONFIG_MSM_SMEM=y
++CONFIG_MSM_SMEM_LOGGING=y
++CONFIG_MSM_SMP2P=y
++CONFIG_MSM_SMP2P_TEST=y
++CONFIG_MSM_SPM=y
++CONFIG_MSM_L2_SPM=y
++CONFIG_MSM_ADSP_LOADER=y
++CONFIG_MSM_MEMORY_DUMP_V2=y
++CONFIG_MSM_COMMON_LOG=y
++CONFIG_MSM_WATCHDOG_V2=y
++CONFIG_MSM_SUBSYSTEM_RESTART=y
++CONFIG_MSM_SYSMON_COMM=y
++CONFIG_MSM_PIL=y
++CONFIG_MSM_PIL_SSR_GENERIC=y
++CONFIG_MSM_PIL_MSS_QDSP6V5=y
++CONFIG_MSM_BOOT_STATS=y
++CONFIG_MSM_SCM=y
++CONFIG_MSM_CORE_CTL_HELPER=y
++CONFIG_MSM_PERFORMANCE=y
++CONFIG_AUTOSMP=y
++CONFIG_MEM_SHARE_QMI_SERVICE=y
++CONFIG_SEC_BSP=y
++CONFIG_SEC_THERMISTOR=y
++CONFIG_MSM_TZ_LOG=y
++CONFIG_EXT4_FS=y
++CONFIG_EXT4_FS_SECURITY=y
++CONFIG_SDCARD_FS=y
++CONFIG_FUSE_FS=y
++CONFIG_VFAT_FS=y
++CONFIG_TMPFS=y
++CONFIG_ECRYPT_FS=y
++CONFIG_PSTORE=y
++CONFIG_PSTORE_CONSOLE=y
++CONFIG_PSTORE_RAM=y
++CONFIG_F2FS_FS=y
++CONFIG_F2FS_FS_SECURITY=y
++CONFIG_NLS_CODEPAGE_437=y
++CONFIG_NLS_ASCII=y
++CONFIG_NLS_ISO8859_1=y
++CONFIG_PRINTK_TIME=y
++CONFIG_MAGIC_SYSRQ=y
++CONFIG_LOCKUP_DETECTOR=y
++CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=y
++# CONFIG_DETECT_HUNG_TASK is not set
++CONFIG_SCHEDSTATS=y
++# CONFIG_MSM_RTB is not set
++# CONFIG_IPC_LOGGING is not set
++# CONFIG_DYNAMIC_DEBUG is not set
++CONFIG_KEYS=y
++CONFIG_KEYS_DEBUG_PROC_KEYS=y
++CONFIG_SECURITY_PERF_EVENTS_RESTRICT=y
++CONFIG_SECURITY=y
++CONFIG_SECURITY_NETWORK=y
++CONFIG_CRYPTO_GCM=y
++CONFIG_CRYPTO_XCBC=y
++CONFIG_CRYPTO_MD4=y
++CONFIG_CRYPTO_SHA512=y
++CONFIG_CRYPTO_TWOFISH=y
++CONFIG_CRYPTO_LZO=y
++CONFIG_CRYPTO_DEV_QCRYPTO=y
++CONFIG_CRYPTO_DEV_QCE=y
++CONFIG_CRYPTO_DEV_QCEDEV=y
++CONFIG_ARM64_CRYPTO=y
++CONFIG_CRYPTO_SHA1_ARM64_CE=y
++CONFIG_CRYPTO_SHA2_ARM64_CE=y
++CONFIG_CRYPTO_GHASH_ARM64_CE=y
++CONFIG_CRYPTO_AES_ARM64_CE=y
++CONFIG_CRYPTO_AES_ARM64_CE_CCM=y
++CONFIG_CRYPTO_AES_ARM64_CE_BLK=y
++CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y
++CONFIG_QMI_ENCDEC=y
++CONFIG_STRICT_MEMORY_RWX=y
++# CONFIG_SEC_DEBUG is not set
++# CONFIG_SERIO_I8042 is not set
++# CONFIG_DEVPORT is not set
++# CONFIG_MSMB_CAMERA is not set
++CONFIG_LOCALVERSION="-on7-arm64"
++# CONFIG_LOCALVERSION_AUTO is not set
++# CONFIG_MSM_XPU_ERR_FATAL is not set
++# CONFIG_DEBUG_PREEMPT is not set
+diff --git a/arch/arm64/configs/msm8916_sec_o7lte_swaopen_defconfig b/arch/arm64/configs/msm8916_sec_o7lte_swaopen_defconfig
+new file mode 100644
+index 00000000..38456d2c
+--- /dev/null
++++ b/arch/arm64/configs/msm8916_sec_o7lte_swaopen_defconfig
+@@ -0,0 +1,80 @@
++CONFIG_SEC_O7_PROJECT=y
++CONFIG_MACH_O7_SWA_OPEN=y
++
++# HARD RESET
++CONFIG_RESTART_REASON_SEC_PARAM=y
++
++# SS Pinctrl Driver
++CONFIG_SEC_GPIO_SETTINGS=y
++
++# MUIC
++CONFIG_SM5703_MUIC=y
++CONFIG_USBID_STANDARD_VER_01=y
++CONFIG_MUIC_SUPPORT_CHARGING_CABLE=y
++CONFIG_MUIC_SUPPORT_RUSTPROOF=y
++CONFIG_MUIC_SUPPORT_DESKDOCK=y
++
++#USB Host
++CONFIG_USB_HOST_NOTIFY=y
++
++#Touch Screen
++CONFIG_TOUCHSCREEN_IST30XXC=y
++CONFIG_TOUCHSCREEN_ZT7538_TS=y
++
++# Vibrator
++CONFIG_SM5703_VIBRATOR=y
++
++#LCD
++CONFIG_PANEL_S6D7AA0X62_BV050HDM_HD_5_5=y
++CONFIG_PANEL_ILI9881C_SKI550002_HD=y
++CONFIG_MFD_LM3632=y
++
++#SENSOR
++CONFIG_SENSORS=y
++CONFIG_SENSORS_CORE=y
++CONFIG_SENSORS_K2HH=y
++CONFIG_SENSORS_CM36672P=y
++CONFIG_SENSORS_STK3013=y
++
++#FLASH
++CONFIG_FLASHLIGHT=y
++CONFIG_SM_FLASH_LED=y
++CONFIG_FLED_SM5703=y
++CONFIG_FLED_SM5703_EXT_GPIO=y
++
++#CAMERA
++CONFIG_S5K3L2XX=y
++CONFIG_S5K5E3YX=y
++CONFIG_CAMERA_SYSFS_V2=y
++
++#AUDIO
++CONFIG_RADIO_IRIS=y
++CONFIG_RADIO_IRIS_TRANSPORT=y
++
++#optimize mmc block delay on resume
++CONFIG_MMC_BLOCK_DEFERRED_RESUME=y
++
++# Charging/Battery
++CONFIG_MFD_SM5703=y
++CONFIG_REGULATOR_SM5703=y
++CONFIG_CHARGER_SM5703=y
++CONFIG_BATTERY_SAMSUNG=y
++CONFIG_BATTERY_SAMSUNG_DATA_FILE="o7_battery_data.h"
++CONFIG_SAMSUNG_LPM_MODE=y
++CONFIG_FUELGAUGE_SM5703=y
++CONFIG_BATTERY_SWELLING=y
++CONFIG_SIOP_CHARGING_LIMIT_CURRENT=700
++CONFIG_PREVENT_SOC_JUMP=y
++CONFIG_CHARGER_SM5703_SOFT_START_CHARGING=y
++CONFIG_CHARGER_SM5703_DUALPATH=y
++
++# DUAL SIM / SINGLE SIM Detection
++CONFIG_CHECK_SIMSLOT_COUNT=y
++# CONFIG_CHECK_SIMSLOT_COUNT_GPIO is not set
++CONFIG_CHECK_SIMSLOT_COUNT_DT=y
++
++# SSWAP
++CONFIG_SWAP=y
++CONFIG_FRONTSWAP=y
++CONFIG_ZSMALLOC=y
++CONFIG_ZSWAP=y
+\ No newline at end of file
+diff --git a/arch/arm64/configs/selinux_defconfig b/arch/arm64/configs/selinux_defconfig
+new file mode 100644
+index 00000000..14d124f8
+--- /dev/null
++++ b/arch/arm64/configs/selinux_defconfig
+@@ -0,0 +1,25 @@
++CONFIG_EXT2_FS_XATTR=y
++CONFIG_EXT2_FS_SECURITY=y
++CONFIG_EXT4_FS_XATTR=y
++CONFIG_EXT4_FS_SECURITY=y
++CONFIG_AUDIT=y
++CONFIG_AUDITSYSCALL=y
++CONFIG_SECURITY=y
++CONFIG_LSM_MMAP_MIN_ADDR=4096
++CONFIG_SECURITY_NETWORK=y
++CONFIG_SECURITY_SELINUX=y
++CONFIG_SECURITY_SELINUX_DEVELOP=y
++CONFIG_SECURITY_SELINUX_AVC_STATS=y
++CONFIG_SECURITY_SELINUX_CHECKREQPROT_VALUE=y
++CONFIG_NETWORK_SECMARK=y
++CONFIG_NF_CONNTRACK_SECMARK=y
++CONFIG_NETFILTER_XT_TARGET_CONNSECMARK=y
++CONFIG_NETFILTER_ADVANCED=y
++CONFIG_IP_NF_SECURITY=y
++CONFIG_DEFAULT_SECURITY=y
++CONFIG_DEFAULT_SECURITY="selinux"
++CONFIG_ECRYPT_FS_VIRTUAL_FAT_XATTR=y
++CONFIG_SDCARD_FS_XATTR=y
++CONFIG_EXFAT_VIRTUAL_XATTR=y
++CONFIG_PROC_AVC=y
++CONFIG_NETFILTER_XT_TARGET_SECMARK=y
+diff --git a/arch/arm64/include/asm/sparsemem.h b/arch/arm64/include/asm/sparsemem.h
+index 1be62bcb..760b0a4a 100644
+--- a/arch/arm64/include/asm/sparsemem.h
++++ b/arch/arm64/include/asm/sparsemem.h
+@@ -18,7 +18,16 @@
+ 
+ #ifdef CONFIG_SPARSEMEM
+ #define MAX_PHYSMEM_BITS	40
++#ifdef CONFIG_ARM64_64K_PAGES
+ #define SECTION_SIZE_BITS	30
++#else
++/*
++ * The vmemmap is populated per section, in 2MB blocks, and a 2MB block holds
++ * the struct pages of 128MB of RAM. With 1GB sections a 1.5GB phone wastes
++ * 8MB on struct pages for memory that does not exist.
++ */
++#define SECTION_SIZE_BITS	27
++#endif
+ #endif
+ 
+ #endif
+diff --git a/arch/arm64/include/asm/unistd.h b/arch/arm64/include/asm/unistd.h
+index 09d927b3..49c9aefd 100644
+--- a/arch/arm64/include/asm/unistd.h
++++ b/arch/arm64/include/asm/unistd.h
+@@ -44,7 +44,7 @@
+ #define __ARM_NR_compat_cacheflush	(__ARM_NR_COMPAT_BASE+2)
+ #define __ARM_NR_compat_set_tls		(__ARM_NR_COMPAT_BASE+5)
+ 
+-#define __NR_compat_syscalls		385
++#define __NR_compat_syscalls		386
+ #endif
+ 
+ #define __ARCH_WANT_SYS_CLONE
+diff --git a/arch/arm64/include/asm/unistd32.h b/arch/arm64/include/asm/unistd32.h
+index 863865c3..d13fe81b 100644
+--- a/arch/arm64/include/asm/unistd32.h
++++ b/arch/arm64/include/asm/unistd32.h
+@@ -791,3 +791,5 @@ __SYSCALL(382, sys_ni_syscall)
+ __SYSCALL(__NR_seccomp, sys_seccomp)
+ #define __NR_getrandom 384
+ __SYSCALL(__NR_getrandom, sys_getrandom)
++#define __NR_memfd_create 385
++__SYSCALL(__NR_memfd_create, sys_memfd_create)
+diff --git a/block/blk-core.c b/block/blk-core.c
+index 8707a434..554004f3 100644
+--- a/block/blk-core.c
++++ b/block/blk-core.c
+@@ -1978,6 +1978,7 @@ void submit_bio(int rw, struct bio *bio)
+ 		if (unlikely(block_dump)) {
+ 			char b[BDEVNAME_SIZE];
+ 
++#ifdef CONFIG_BLK_DEV_IO_TRACE
+ 			/*
+ 			 * Not all the pages in the bio are dirtied by the
+ 			 * same task but most likely it will be, since the
+@@ -1986,6 +1987,7 @@ void submit_bio(int rw, struct bio *bio)
+ 			if (bio->bi_io_vec && bio->bi_io_vec->bv_page &&
+ 			    bio->bi_io_vec->bv_page->tsk_dirty)
+ 				tsk = bio->bi_io_vec->bv_page->tsk_dirty;
++#endif
+ 
+ 			printk(KERN_DEBUG "%s(%d): %s block %Lu on %s (%u sectors)\n",
+ 				tsk->comm, task_pid_nr(tsk),
+diff --git a/drivers/base/dma-removed.c b/drivers/base/dma-removed.c
+index a0492b99..a7f6062a 100644
+--- a/drivers/base/dma-removed.c
++++ b/drivers/base/dma-removed.c
+@@ -54,7 +54,7 @@ void *removed_alloc(struct device *dev, size_t size, dma_addr_t *handle,
+ 			dma_release_from_contiguous(dev, pfn, order);
+ 		} else {
+ 			if (!skip_zeroing)
+-				memset(addr, 0, size);
++				memset_io(addr, 0, size);
+ 			if (no_kernel_mapping) {
+ 				iounmap(addr);
+ 				addr = (void *)NO_KERNEL_MAPPING_DUMMY;
+diff --git a/drivers/block/loop.c b/drivers/block/loop.c
+index 5c9d493e..4a811654 100644
+--- a/drivers/block/loop.c
++++ b/drivers/block/loop.c
+@@ -1481,7 +1481,6 @@ static int lo_compat_ioctl(struct block_device *bdev, fmode_t mode,
+ 		arg = (unsigned long) compat_ptr(arg);
+ 	case LOOP_SET_FD:
+ 	case LOOP_CHANGE_FD:
+-	case LOOP_SET_BLOCK_SIZE:
+ 		err = lo_ioctl(bdev, mode, cmd, arg);
+ 		break;
+ 	default:
+diff --git a/drivers/devfreq/armbw-pm.c b/drivers/devfreq/armbw-pm.c
+index b5c05953..a0c21bde 100644
+--- a/drivers/devfreq/armbw-pm.c
++++ b/drivers/devfreq/armbw-pm.c
+@@ -52,6 +52,37 @@ static void write_##name(u32 val)					\
+ DEFINE_CP15_READ(name, op1, n, m, op2)	\
+ DEFINE_CP15_WRITE(name, op1, n, m, op2)
+ 
++#ifdef CONFIG_ARM64
++/* Same PMU registers as below, reached through their AArch64 names */
++#define DEFINE_PMU_READ(name, reg)					\
++static u32 read_##name(void)						\
++{									\
++	u64 val;							\
++	asm volatile("mrs %0, " #reg : "=r" (val));			\
++	return (u32)val;						\
++}
++
++#define DEFINE_PMU_WRITE(name, reg)					\
++static void write_##name(u32 val)					\
++{									\
++	asm volatile("msr " #reg ", %0" : : "r" ((u64)val));		\
++	isb();								\
++}
++
++#define DEFINE_PMU_RW(name, reg)	\
++DEFINE_PMU_READ(name, reg)		\
++DEFINE_PMU_WRITE(name, reg)
++
++DEFINE_PMU_WRITE(pmselr, pmselr_el0)
++DEFINE_PMU_WRITE(pmcntenset, pmcntenset_el0)
++DEFINE_PMU_WRITE(pmcntenclr, pmcntenclr_el0)
++DEFINE_PMU_RW(pmovsr, pmovsclr_el0)
++DEFINE_PMU_WRITE(pmxevtyper, pmxevtyper_el0)
++DEFINE_PMU_RW(pmxevcntr, pmxevcntr_el0)
++DEFINE_PMU_WRITE(pmintenset, pmintenset_el1)
++DEFINE_PMU_WRITE(pmintenclr, pmintenclr_el1)
++DEFINE_PMU_WRITE(pmcr, pmcr_el0)
++#else
+ DEFINE_CP15_WRITE(pmselr, 0, 9, 12, 5)
+ DEFINE_CP15_WRITE(pmcntenset, 0, 9, 12, 1)
+ DEFINE_CP15_WRITE(pmcntenclr, 0, 9, 12, 2)
+@@ -61,6 +92,7 @@ DEFINE_CP15_RW(pmxevcntr, 0, 9, 13, 2)
+ DEFINE_CP15_WRITE(pmintenset, 0, 9, 14, 1)
+ DEFINE_CP15_WRITE(pmintenclr, 0, 9, 14, 2)
+ DEFINE_CP15_WRITE(pmcr, 0, 9, 12, 0)
++#endif
+ 
+ struct bwmon_data {
+ 	int cpu;
+diff --git a/drivers/leds/sm5703_fled.c b/drivers/leds/sm5703_fled.c
+index d12a51de..ca9d2f31 100755
+--- a/drivers/leds/sm5703_fled.c
++++ b/drivers/leds/sm5703_fled.c
+@@ -54,7 +54,11 @@
+ #endif
+ 
+ #if 1 //LED
++#ifdef CONFIG_MSMB_CAMERA
+ extern struct class *camera_class;
++#else
++static struct class *camera_class;
++#endif
+ struct device *flash_dev;
+ bool assistive_light = false;
+ #endif
+@@ -157,6 +161,11 @@ int create_flash_sysfs(void)
+ {
+ 	int err = -ENODEV;
+ 
++#ifndef CONFIG_MSMB_CAMERA
++	/* No camera driver to create it for us: keep the torch node working */
++	if (!camera_class)
++		camera_class = class_create(THIS_MODULE, "camera");
++#endif
+ 	if (IS_ERR_OR_NULL(camera_class)) {
+ 		pr_err("flash_sysfs: error, camera class not exist");
+ 		return -ENODEV;
+diff --git a/drivers/misc/sec_misc.c b/drivers/misc/sec_misc.c
+index 4dbde4ba..afbdebc1 100755
+--- a/drivers/misc/sec_misc.c
++++ b/drivers/misc/sec_misc.c
+@@ -30,7 +30,9 @@
+ #include <linux/firmware.h>
+ #include <linux/wakelock.h>
+ #include <linux/blkdev.h>
++#ifdef CONFIG_ARM
+ #include <mach/gpio.h>
++#endif
+ #include <linux/sec_param.h>
+ #include <linux/sec_debug.h>
+ #include <linux/sec_class.h>
+diff --git a/drivers/misc/sim_slot.h b/drivers/misc/sim_slot.h
+index 8901f1eb..dfe0a3e8 100755
+--- a/drivers/misc/sim_slot.h
++++ b/drivers/misc/sim_slot.h
+@@ -3,7 +3,9 @@
+ #include <linux/proc_fs.h>
+ #include <linux/seq_file.h>
+ #include <linux/i2c-gpio.h>
++#ifdef CONFIG_ARM
+ #include <asm/gpio.h>
++#endif
+ #ifdef CONFIG_CHECK_SIMSLOT_COUNT_DT
+ #include <linux/of_gpio.h>
+ #else
+diff --git a/drivers/power/reset/msm-poweroff.c b/drivers/power/reset/msm-poweroff.c
+index b9272947..1997aeca 100644
+--- a/drivers/power/reset/msm-poweroff.c
++++ b/drivers/power/reset/msm-poweroff.c
+@@ -70,7 +70,12 @@ static void *emergency_dload_mode_addr;
+ static bool scm_dload_supported;
+ 
+ static int dload_set(const char *val, struct kernel_param *kp);
++#if defined(CONFIG_ARM64) && defined(CONFIG_SEC_O7_PROJECT)
++/* Reboot on panic instead of parking in the Samsung upload (ramdump) screen */
++static int download_mode;
++#else
+ static int download_mode = 1;
++#endif
+ module_param_call(download_mode, dload_set, param_get_int,
+ 			&download_mode, 0644);
+ static int panic_prep_restart(struct notifier_block *this,
+@@ -287,6 +292,12 @@ Hence Qualcomm's PMIC hard reboot implementation has been taken, but disabled. *
+ 	need_warm_reset = true;
+ #endif
+ 
++#ifdef CONFIG_MSM_DLOAD_MODE
++	/* Keep DRAM powered so the pstore console log survives a crash */
++	if (in_panic)
++		need_warm_reset = true;
++#endif
++
+ 	/* Hard reset the PMIC unless memory contents must be maintained. */
+ 	if (need_warm_reset) {
+ 		qpnp_pon_system_pwr_off(PON_POWER_OFF_WARM_RESET);
+diff --git a/drivers/sensors/k2hh.c b/drivers/sensors/k2hh.c
+index f7b20a97..9d8a4a4a 100644
+--- a/drivers/sensors/k2hh.c
++++ b/drivers/sensors/k2hh.c
+@@ -27,7 +27,9 @@
+ #include <linux/of_gpio.h>
+ #include <linux/wakelock.h>
+ #include <linux/regulator/consumer.h>
++#ifdef CONFIG_ARM
+ #include <mach/gpiomux.h>
++#endif
+ 
+ #include <linux/sensor/sensors_core.h>
+ 
+diff --git a/drivers/soc/qcom/cache_dump.c b/drivers/soc/qcom/cache_dump.c
+index 3b0b3fcf..f6df7621 100644
+--- a/drivers/soc/qcom/cache_dump.c
++++ b/drivers/soc/qcom/cache_dump.c
+@@ -275,7 +275,9 @@ static struct of_device_id cache_dump_match_table[] = {
+ 	{	.compatible = "qcom,cache_dump",	},
+ 	{}
+ };
++#ifdef CONFIG_ARM
+ EXPORT_COMPAT("qcom,cache_dump");
++#endif
+ 
+ static struct platform_driver msm_cache_dump_driver = {
+ 	.remove		= msm_cache_dump_remove,
+diff --git a/drivers/soc/qcom/samsung/Makefile b/drivers/soc/qcom/samsung/Makefile
+index a1d02f36..8c1c8d17 100644
+--- a/drivers/soc/qcom/samsung/Makefile
++++ b/drivers/soc/qcom/samsung/Makefile
+@@ -7,3 +7,16 @@ obj-$(CONFIG_SEC_DEBUG_DOUBLE_FREE) += sec_debug-dfd.o
+ obj-$(CONFIG_SEC_BSP) += sec_bsp.o
+ 
+ obj-$(CONFIG_SEC_THERMISTOR) += sec_thermistor.o msm8916-thermistor.o
++
++obj-$(CONFIG_SM5502_MUIC) += sec-switch.o
++obj-$(CONFIG_SM5504_MUIC) += sec-switch.o
++obj-$(CONFIG_SM5703_MUIC) += sec-switch.o
++
++# AArch64 has no machine descriptor, so the bits that live in
++# arch/arm/mach-msm/board-8916.c are done here instead.
++ifeq ($(CONFIG_ARM64),y)
++obj-$(CONFIG_SEC_O7_PROJECT) += sec_board_arm64.o
++ifneq ($(CONFIG_SEC_DEBUG),y)
++obj-$(CONFIG_RESTART_REASON_SEC_PARAM) += sec_restart_reason.o
++endif
++endif
+diff --git a/arch/arm/mach-msm/sec-switch.c b/drivers/soc/qcom/samsung/sec-switch.c
+similarity index 100%
+rename from arch/arm/mach-msm/sec-switch.c
+rename to drivers/soc/qcom/samsung/sec-switch.c
+diff --git a/drivers/soc/qcom/samsung/sec_board_arm64.c b/drivers/soc/qcom/samsung/sec_board_arm64.c
+new file mode 100644
+index 00000000..c085ff37
+--- /dev/null
++++ b/drivers/soc/qcom/samsung/sec_board_arm64.c
+@@ -0,0 +1,79 @@
++/*
++ * Board glue for Samsung MSM8916 devices running an AArch64 kernel.
++ *
++ * On 32-bit ARM this is handled by the MSM8916 machine descriptor
++ * (arch/arm/mach-msm/board-8916.c) and arch/arm/kernel/setup.c.
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 and
++ * only version 2 as published by the Free Software Foundation.
++ */
++
++#include <linux/device.h>
++#include <linux/err.h>
++#include <linux/init.h>
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/platform_device.h>
++#include <linux/sec_class.h>
++#ifdef CONFIG_SEC_THERMISTOR
++#include <linux/sec_thermistor.h>
++#include <linux/msm8916-thermistor.h>
++#endif
++#ifdef CONFIG_PROC_AVC
++#include <linux/proc_avc.h>
++#endif
++
++/* Board revision handed over by the Samsung bootloader */
++unsigned int system_rev;
++EXPORT_SYMBOL(system_rev);
++
++static int __init sec_hw_rev_setup(char *p)
++{
++	if (p)
++		system_rev = memparse(p, NULL);
++	return 0;
++}
++early_param("androidboot.revision", sec_hw_rev_setup);
++
++static int __init sec_board_rev_setup(char *p)
++{
++	return sec_hw_rev_setup(p);
++}
++early_param("samsung.board_rev", sec_board_rev_setup);
++
++struct class *sec_class;
++EXPORT_SYMBOL(sec_class);
++
++/*
++ * Runs before any driver initcall: touchscreen, muic, battery and friends
++ * hang their sysfs nodes off /sys/class/sec while probing.
++ */
++static int __init sec_class_init(void)
++{
++	sec_class = class_create(THIS_MODULE, "sec");
++	if (IS_ERR(sec_class)) {
++		pr_err("Failed to create class(sec)!\n");
++		return PTR_ERR(sec_class);
++	}
++
++	return 0;
++}
++core_initcall(sec_class_init);
++
++static struct platform_device *sec_common_devices[] __initdata = {
++#ifdef CONFIG_SEC_THERMISTOR
++	&sec_device_thermistor,
++#endif
++};
++
++static int __init sec_board_init(void)
++{
++	pr_info("Samsung board revision %u\n", system_rev);
++#ifdef CONFIG_PROC_AVC
++	sec_avc_log_init();
++#endif
++	return platform_add_devices(sec_common_devices,
++				    ARRAY_SIZE(sec_common_devices));
++}
++arch_initcall_sync(sec_board_init);
+diff --git a/drivers/soc/qcom/samsung/sec_restart_reason.c b/drivers/soc/qcom/samsung/sec_restart_reason.c
+new file mode 100644
+index 00000000..e7e57c2c
+--- /dev/null
++++ b/drivers/soc/qcom/samsung/sec_restart_reason.c
+@@ -0,0 +1,90 @@
++/*
++ * Store the restart reason in the Samsung "param" partition.
++ *
++ * Split out of sec_debug.c so it stays available when SEC_DEBUG (32-bit
++ * only ramdump support) is disabled.
++ *
++ * COPYRIGHT(C) Samsung Electronics Co., Ltd. 2006-2011 All Right Reserved.
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation; either version 2 of the License, or
++ * (at your option) any later version.
++ */
++
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/string.h>
++#include <linux/sec_param.h>
++#include <linux/sec_debug.h>
++
++void sec_param_restart_reason(const char *cmd)
++{
++	unsigned long value = 0;
++	unsigned int param_restart_reason = 0;
++
++	if (cmd != NULL) {
++		printk(KERN_NOTICE " Reboot cmd=%s\n",cmd);
++		if (!strncmp(cmd, "bootloader", 10)) {
++			param_restart_reason = 0x77665500;
++		} else if (!strncmp(cmd, "recovery", 8)) {
++			param_restart_reason = 0x77665502;
++		} else if (!strcmp(cmd, "rtc")) {
++			param_restart_reason = 0x77665503;
++		} else if (!strncmp(cmd, "oem-", 4)) {
++			unsigned long code;
++			int ret;
++			ret = kstrtoul(cmd + 4, 16, &code);
++			if (!ret)
++				param_restart_reason = (0x6f656d00 | (code & 0xff));
++#ifdef CONFIG_SEC_DEBUG
++		} else if (!strncmp(cmd, "sec_debug_hw_reset", 18)) {
++			param_restart_reason = 0x776655ee;
++#endif
++        } else if (!strncmp(cmd, "download", 8)) {
++		    param_restart_reason = 0x12345671;
++		} else if (!strncmp(cmd, "nvbackup", 8)) {
++				param_restart_reason = 0x77665511;
++		} else if (!strncmp(cmd, "nvrestore", 9)) {
++				param_restart_reason = 0x77665512;
++		} else if (!strncmp(cmd, "nverase", 7)) {
++				param_restart_reason = 0x77665514;
++		} else if (!strncmp(cmd, "nvrecovery", 10)) {
++				param_restart_reason = 0x77665515;
++		} else if (!strncmp(cmd, "sud", 3)) {
++				if (strlen(cmd) == 5)
++					param_restart_reason = (0xabcf0000 | (((cmd[3] - '0') * 10) + (cmd[4] - '0')));
++				else
++					param_restart_reason = (0xabcf0000 | (cmd[3] - '0'));
++		} else if (!strncmp(cmd, "debug", 5)
++						&& !kstrtoul(cmd + 5, 0, &value)) {
++				param_restart_reason =(0xabcd0000 | value);
++		} else if (!strncmp(cmd, "cpdebug", 7) /*  set cp debug level */
++						&& !kstrtoul(cmd + 7, 0, &value)) {
++				param_restart_reason = (0xfedc0000 | value);
++#if defined(CONFIG_MUIC_SUPPORT_RUSTPROOF)
++		} else if (!strncmp(cmd, "swsel", 5) /* set switch value */
++		&& !kstrtoul(cmd + 5, 0, &value)) {
++		param_restart_reason = (0xabce0000 | value);
++#endif
++		} else if (!strncmp(cmd, "edl", 3)) {
++			param_restart_reason = 0x0; // Hack. Fix it later
++		} else if (strlen(cmd) == 0) {
++		    printk(KERN_NOTICE "%s : value of cmd is NULL.\n", __func__);
++		        param_restart_reason = 0x12345678;
++		} else {
++			param_restart_reason = 0x77665501;
++		}
++	}
++#ifdef CONFIG_SEC_DEBUG
++	else {
++		param_restart_reason = 0x0; // Hack. Fix it later
++	}
++#endif
++	printk(KERN_NOTICE "%s : param_restart_reason = 0x%x\n",
++			__func__,param_restart_reason);
++	/* In case of Hard reset IMEM contents are lost, hence writing param_restart_reason to param partition */
++	printk(KERN_NOTICE "%s: Write PARAM_RESTART_REASON 0x%x to param \n",__func__,param_restart_reason);
++	sec_set_param(param_index_restart_reason, &param_restart_reason);
++}
++EXPORT_SYMBOL(sec_param_restart_reason);
+diff --git a/drivers/soc/qcom/smem.c b/drivers/soc/qcom/smem.c
+index d6ce1968..f30e03e9 100644
+--- a/drivers/soc/qcom/smem.c
++++ b/drivers/soc/qcom/smem.c
+@@ -1220,9 +1220,9 @@ static int smem_init_target_info(phys_addr_t info_addr, resource_size_t size)
+ {
+ 	struct smem_targ_info_type *smem_targ_info;
+ 	void *smem_targ_info_addr;
+-	smem_targ_info_addr = ioremap_nocache(info_addr, size);
++	smem_targ_info_addr = ioremap_wc(info_addr, size);
+ 	if (!smem_targ_info_addr) {
+-		LOG_ERR("%s: failed ioremap_nocache() of addr:%pa size:%pa\n",
++		LOG_ERR("%s: failed ioremap_wc() of addr:%pa size:%pa\n",
+ 				__func__, &info_addr, &size);
+ 		return -ENODEV;
+ 	}
+@@ -1295,10 +1295,10 @@ smem_targ_info_done:
+ 		return -ENODEV;
+ 	}
+ 
+-	smem_ram_base = ioremap_nocache(smem_ram_phys, smem_ram_size);
++	smem_ram_base = ioremap_wc(smem_ram_phys, smem_ram_size);
+ 
+ 	if (!smem_ram_base) {
+-		LOG_ERR("%s: ioremap_nocache() of addr:%pa size: %pa\n",
++		LOG_ERR("%s: ioremap_wc() of addr:%pa size: %pa\n",
+ 				__func__,
+ 				&smem_ram_phys, &smem_ram_size);
+ 		return -ENODEV;
+@@ -1382,7 +1382,7 @@ smem_targ_info_done:
+ 
+ 		smem_areas_tmp[smem_idx].phys_addr = aux_mem_base;
+ 		smem_areas_tmp[smem_idx].size = aux_mem_size;
+-		smem_areas_tmp[smem_idx].virt_addr = ioremap_nocache(
++		smem_areas_tmp[smem_idx].virt_addr = ioremap_wc(
+ 			(unsigned long)(smem_areas_tmp[smem_idx].phys_addr),
+ 			smem_areas_tmp[smem_idx].size);
+ 		SMEM_DBG("%s: %s = %pa %pa -> %p", __func__, temp_string,
+@@ -1390,7 +1390,7 @@ smem_targ_info_done:
+ 				smem_areas_tmp[smem_idx].virt_addr);
+ 
+ 		if (!smem_areas_tmp[smem_idx].virt_addr) {
+-			LOG_ERR("%s: ioremap_nocache() of addr:%pa size: %pa\n",
++			LOG_ERR("%s: ioremap_wc() of addr:%pa size: %pa\n",
+ 				__func__,
+ 				&smem_areas_tmp[smem_idx].phys_addr,
+ 				&smem_areas_tmp[smem_idx].size);
+diff --git a/drivers/soc/qcom/smp2p.c b/drivers/soc/qcom/smp2p.c
+index 7db27dcd..69b667ac 100644
+--- a/drivers/soc/qcom/smp2p.c
++++ b/drivers/soc/qcom/smp2p.c
+@@ -432,7 +432,7 @@ static bool smp2p_ssr_ack_needed(uint32_t rpid)
+ 	if (!out_list[rpid].feature_ssr_ack_enabled)
+ 		return false;
+ 
+-	ssr_done = SMP2P_GET_RESTART_DONE(in_list[rpid].smem_edge_in->flags);
++	ssr_done = SMP2P_GET_RESTART_DONE_IO(in_list[rpid].smem_edge_in->flags);
+ 	if (ssr_done != out_list[rpid].restart_ack)
+ 		return true;
+ 
+@@ -457,7 +457,7 @@ static void smp2p_do_ssr_ack(uint32_t rpid)
+ 	SMP2P_INFO("%s: ssr ack pid %d: %d -> %d\n", __func__, rpid,
+ 			out_list[rpid].restart_ack, ack);
+ 	out_list[rpid].restart_ack = ack;
+-	SMP2P_SET_RESTART_ACK(out_list[rpid].smem_edge_out->flags, ack);
++	SMP2P_SET_RESTART_ACK_IO(out_list[rpid].smem_edge_out->flags, ack);
+ 	smp2p_send_interrupt(rpid);
+ }
+ 
+@@ -485,7 +485,7 @@ static void smp2p_negotiation_complete_v1(struct smp2p_out_list_item *out_item)
+ {
+ 	uint32_t features;
+ 
+-	features = SMP2P_GET_FEATURES(out_item->smem_edge_out->feature_version);
++	features = SMP2P_GET_FEATURES_IO(out_item->smem_edge_out->feature_version);
+ 
+ 	if (features & SMP2P_FEATURE_SSR_ACK)
+ 		out_item->feature_ssr_ack_enabled = true;
+@@ -564,8 +564,8 @@ static int smp2p_out_create_v1(struct msm_smp2p_out *out_entry)
+ 	}
+ 
+ 	smp2p_h_ptr = p_list->smem_edge_out;
+-	entries_total = SMP2P_GET_ENT_TOTAL(smp2p_h_ptr->valid_total_ent);
+-	entries_valid = SMP2P_GET_ENT_VALID(smp2p_h_ptr->valid_total_ent);
++	entries_total = SMP2P_GET_ENT_TOTAL_IO(smp2p_h_ptr->valid_total_ent);
++	entries_valid = SMP2P_GET_ENT_VALID_IO(smp2p_h_ptr->valid_total_ent);
+ 
+ 	p_list->ops_ptr->find_entry(smp2p_h_ptr, entries_total,
+ 			out_entry->name, &state_entry_ptr, &empty_spot);
+@@ -594,7 +594,7 @@ static int smp2p_out_create_v1(struct msm_smp2p_out *out_entry)
+ 				__func__, out_entry->name,
+ 				out_entry->remote_pid,
+ 				entries_valid, entries_total);
+-		SMP2P_SET_ENT_VALID(smp2p_h_ptr->valid_total_ent,
++		SMP2P_SET_ENT_VALID_IO(smp2p_h_ptr->valid_total_ent,
+ 				entries_valid);
+ 		smp2p_send_interrupt(out_entry->remote_pid);
+ 	}
+@@ -622,7 +622,7 @@ static int smp2p_out_read_v1(struct msm_smp2p_out *out_entry, uint32_t *data)
+ 		return -EINVAL;
+ 
+ 	smp2p_h_ptr = out_list[out_entry->remote_pid].smem_edge_out;
+-	remote_pid = SMP2P_GET_REMOTE_PID(smp2p_h_ptr->rem_loc_proc_id);
++	remote_pid = SMP2P_GET_REMOTE_PID_IO(smp2p_h_ptr->rem_loc_proc_id);
+ 
+ 	if (remote_pid != out_entry->remote_pid)
+ 		return -EINVAL;
+@@ -656,7 +656,7 @@ static int smp2p_out_write_v1(struct msm_smp2p_out *out_entry, uint32_t data)
+ 		return -EINVAL;
+ 
+ 	smp2p_h_ptr = out_list[out_entry->remote_pid].smem_edge_out;
+-	remote_pid = SMP2P_GET_REMOTE_PID(smp2p_h_ptr->rem_loc_proc_id);
++	remote_pid = SMP2P_GET_REMOTE_PID_IO(smp2p_h_ptr->rem_loc_proc_id);
+ 
+ 	if (remote_pid != out_entry->remote_pid)
+ 		return -EINVAL;
+@@ -694,7 +694,7 @@ static int smp2p_out_modify_v1(struct msm_smp2p_out *out_entry,
+ 		return -EINVAL;
+ 
+ 	smp2p_h_ptr = out_list[out_entry->remote_pid].smem_edge_out;
+-	remote_pid = SMP2P_GET_REMOTE_PID(smp2p_h_ptr->rem_loc_proc_id);
++	remote_pid = SMP2P_GET_REMOTE_PID_IO(smp2p_h_ptr->rem_loc_proc_id);
+ 
+ 	if (remote_pid != out_entry->remote_pid)
+ 			return -EINVAL;
+@@ -744,7 +744,7 @@ static struct smp2p_smem __iomem *smp2p_in_validate_size_v1(int remote_pid,
+ 	in_item = &in_list[remote_pid];
+ 	item_ptr = (struct smp2p_smem __iomem *)smem_item;
+ 
+-	total_entries = SMP2P_GET_ENT_TOTAL(item_ptr->valid_total_ent);
++	total_entries = SMP2P_GET_ENT_TOTAL_IO(item_ptr->valid_total_ent);
+ 	if (total_entries > 0) {
+ 		in_item->safe_total_entries = total_entries;
+ 		in_item->item_size = size;
+@@ -800,7 +800,7 @@ static void smp2p_negotiation_complete_v0(struct smp2p_out_list_item *out_item)
+ {
+ 	SMP2P_ERR("%s: invalid negotiation complete for v0 pid %d\n",
+ 		__func__,
+-		SMP2P_GET_REMOTE_PID(out_item->smem_edge_out->rem_loc_proc_id));
++		SMP2P_GET_REMOTE_PID_IO(out_item->smem_edge_out->rem_loc_proc_id));
+ }
+ 
+ /**
+@@ -976,17 +976,29 @@ void smp2p_init_header(struct smp2p_smem __iomem *header_ptr,
+ 		int local_pid, int remote_pid,
+ 		uint32_t features, uint32_t version)
+ {
+-	header_ptr->magic = SMP2P_MAGIC;
+-	SMP2P_SET_LOCAL_PID(header_ptr->rem_loc_proc_id, local_pid);
+-	SMP2P_SET_REMOTE_PID(header_ptr->rem_loc_proc_id, remote_pid);
+-	SMP2P_SET_FEATURES(header_ptr->feature_version, features);
+-	SMP2P_SET_ENT_TOTAL(header_ptr->valid_total_ent, SMP2P_MAX_ENTRY);
+-	SMP2P_SET_ENT_VALID(header_ptr->valid_total_ent, 0);
+-	header_ptr->flags = 0;
++	uint32_t tmp;
++
++	writel_relaxed(SMP2P_MAGIC, &header_ptr->magic);
++
++	tmp = 0;
++	SMP2P_SET_LOCAL_PID(tmp, local_pid);
++	SMP2P_SET_REMOTE_PID(tmp, remote_pid);
++	writel_relaxed(tmp, &header_ptr->rem_loc_proc_id);
++
++	tmp = 0;
++	SMP2P_SET_FEATURES(tmp, features);
++	writel_relaxed(tmp, &header_ptr->feature_version);
++
++	tmp = 0;
++	SMP2P_SET_ENT_TOTAL(tmp, SMP2P_MAX_ENTRY);
++	SMP2P_SET_ENT_VALID(tmp, 0);
++	writel_relaxed(tmp, &header_ptr->valid_total_ent);
++
++	writel_relaxed(0, &header_ptr->flags);
+ 
+ 	/* ensure that all fields are valid before version is written */
+ 	wmb();
+-	SMP2P_SET_VERSION(header_ptr->feature_version, version);
++	SMP2P_SET_VERSION_IO(header_ptr->feature_version, version);
+ }
+ 
+ /**
+@@ -1036,8 +1048,8 @@ static int smp2p_do_negotiation(int remote_pid,
+ 
+ 	r_version = 0;
+ 	if (r_smem_ptr) {
+-		r_version = SMP2P_GET_VERSION(r_smem_ptr->feature_version);
+-		r_feature = SMP2P_GET_FEATURES(r_smem_ptr->feature_version);
++		r_version = SMP2P_GET_VERSION_IO(r_smem_ptr->feature_version);
++		r_feature = SMP2P_GET_FEATURES_IO(r_smem_ptr->feature_version);
+ 	}
+ 
+ 	if (r_version == 0) {
+@@ -1071,7 +1083,7 @@ static int smp2p_do_negotiation(int remote_pid,
+ 			"%s: negotiation failure pid %d: RV %d RF %x\n",
+ 			__func__, remote_pid, r_version, r_feature
+ 			);
+-		SMP2P_SET_VERSION(l_smem_ptr->feature_version,
++		SMP2P_SET_VERSION_IO(l_smem_ptr->feature_version,
+ 			SMP2P_EDGE_STATE_FAILED);
+ 		smp2p_send_interrupt(remote_pid);
+ 		out_item->smem_edge_state = SMP2P_EDGE_STATE_FAILED;
+diff --git a/drivers/soc/qcom/smp2p_debug.c b/drivers/soc/qcom/smp2p_debug.c
+index 8d98d07c..13cd1adb 100644
+--- a/drivers/soc/qcom/smp2p_debug.c
++++ b/drivers/soc/qcom/smp2p_debug.c
+@@ -89,8 +89,8 @@ static int smp2p_item_header1(char *buf, int max, struct smp2p_smem *item_ptr,
+ 	i += scnprintf(buf + i, max - i,
+ 		"%-14s LPID %d RPID %d",
+ 		state_text,
+-		SMP2P_GET_LOCAL_PID(item_ptr->rem_loc_proc_id),
+-		SMP2P_GET_REMOTE_PID(item_ptr->rem_loc_proc_id)
++		SMP2P_GET_LOCAL_PID_IO(item_ptr->rem_loc_proc_id),
++		SMP2P_GET_REMOTE_PID_IO(item_ptr->rem_loc_proc_id)
+ 		);
+ 
+ 	return i;
+@@ -115,8 +115,8 @@ static int smp2p_item_header2(char *buf, int max, struct smp2p_smem *item_ptr)
+ 
+ 	i += scnprintf(buf + i, max - i,
+ 		"Version: %08x Features: %08x",
+-		SMP2P_GET_VERSION(item_ptr->feature_version),
+-		SMP2P_GET_FEATURES(item_ptr->feature_version)
++		SMP2P_GET_VERSION_IO(item_ptr->feature_version),
++		SMP2P_GET_FEATURES_IO(item_ptr->feature_version)
+ 		);
+ 
+ 	return i;
+@@ -134,18 +134,22 @@ static int smp2p_item_header2(char *buf, int max, struct smp2p_smem *item_ptr)
+ static int smp2p_item_header3(char *buf, int max, struct smp2p_smem *item_ptr)
+ {
+ 	int i = 0;
++	uint32_t flags;
+ 
+ 	if (!item_ptr) {
+ 		i += scnprintf(buf + i, max - i, "None");
+ 		return i;
+ 	}
+ 
++	flags = readl_relaxed(
++		(__force const volatile void __iomem *)&item_ptr->flags);
++
+ 	i += scnprintf(buf + i, max - i,
+ 		"Entries #/Max: %d/%d Flags: %c%c",
+-		SMP2P_GET_ENT_VALID(item_ptr->valid_total_ent),
+-		SMP2P_GET_ENT_TOTAL(item_ptr->valid_total_ent),
+-		item_ptr->flags & SMP2P_FLAGS_RESTART_ACK_MASK ? 'A' : 'a',
+-		item_ptr->flags & SMP2P_FLAGS_RESTART_DONE_MASK ? 'D' : 'd'
++		SMP2P_GET_ENT_VALID_IO(item_ptr->valid_total_ent),
++		SMP2P_GET_ENT_TOTAL_IO(item_ptr->valid_total_ent),
++		flags & SMP2P_FLAGS_RESTART_ACK_MASK ? 'A' : 'a',
++		flags & SMP2P_FLAGS_RESTART_DONE_MASK ? 'D' : 'd'
+ 		);
+ 
+ 	return i;
+@@ -230,13 +234,13 @@ static void smp2p_item(struct seq_file *s, int remote_pid)
+ 	if (out_ptr) {
+ 		out_entries = (struct smp2p_entry_v1 *)((void *)out_ptr +
+ 				sizeof(struct smp2p_smem));
+-		out_valid = SMP2P_GET_ENT_VALID(out_ptr->valid_total_ent);
++		out_valid = SMP2P_GET_ENT_VALID_IO(out_ptr->valid_total_ent);
+ 	}
+ 
+ 	if (in_ptr) {
+ 		in_entries = (struct smp2p_entry_v1 *)((void *)in_ptr +
+ 				sizeof(struct smp2p_smem));
+-		in_valid = SMP2P_GET_ENT_VALID(in_ptr->valid_total_ent);
++		in_valid = SMP2P_GET_ENT_VALID_IO(in_ptr->valid_total_ent);
+ 	}
+ 
+ 	for (entry = 0; out_entries || in_entries; ++entry) {
+@@ -246,7 +250,7 @@ static void smp2p_item(struct seq_file *s, int remote_pid)
+ 			scnprintf(tmp_buff, sizeof(tmp_buff),
+ 					"%-16s 0x%08x",
+ 					entry_name,
+-					out_entries->entry);
++					readl_relaxed((__force const volatile void __iomem *)&out_entries->entry));
+ 			++out_entries;
+ 		} else {
+ 			out_entries = NULL;
+diff --git a/drivers/soc/qcom/smp2p_private.h b/drivers/soc/qcom/smp2p_private.h
+index b1c1f099..2df0c2f9 100644
+--- a/drivers/soc/qcom/smp2p_private.h
++++ b/drivers/soc/qcom/smp2p_private.h
+@@ -16,6 +16,7 @@
+ 
+ #include <linux/types.h>
+ #include <linux/spinlock.h>
++#include <linux/io.h>
+ #include <linux/ipc_logging.h>
+ #include "smp2p_private_api.h"
+ 
+@@ -49,6 +50,18 @@
+ 		| (((new_value) << (bit)) & (mask)); \
+ 	}
+ 
++#define SMP2P_GET_BITS_IO(hdr_val, mask, bit) \
++	((readl_relaxed((__force const volatile void __iomem *)&(hdr_val)) & \
++		(mask)) >> (bit))
++#define SMP2P_SET_BITS_IO(hdr_val, mask, bit, new_value) \
++	do { \
++		uint32_t __val = readl_relaxed( \
++			(__force const volatile void __iomem *)&(hdr_val)); \
++		__val = (__val & ~(mask)) | (((new_value) << (bit)) & (mask)); \
++		writel_relaxed(__val, \
++			(__force volatile void __iomem *)&(hdr_val)); \
++	} while (0)
++
+ #define SMP2P_GET_LOCAL_PID(hdr) \
+ 	SMP2P_GET_BITS(hdr, SMP2P_LOCAL_PID_MASK, SMP2P_LOCAL_PID_BIT)
+ #define SMP2P_SET_LOCAL_PID(hdr, pid) \
+@@ -94,6 +107,30 @@
+ 	SMP2P_SET_BITS(hdr, SMP2P_FLAGS_RESTART_ACK_MASK, \
+ 			SMP2P_FLAGS_RESTART_ACK_BIT, value)
+ 
++#define SMP2P_GET_LOCAL_PID_IO(hdr) \
++	SMP2P_GET_BITS_IO(hdr, SMP2P_LOCAL_PID_MASK, SMP2P_LOCAL_PID_BIT)
++#define SMP2P_GET_REMOTE_PID_IO(hdr) \
++	SMP2P_GET_BITS_IO(hdr, SMP2P_REMOTE_PID_MASK, SMP2P_REMOTE_PID_BIT)
++#define SMP2P_GET_VERSION_IO(hdr) \
++	SMP2P_GET_BITS_IO(hdr, SMP2P_VERSION_MASK, SMP2P_VERSION_BIT)
++#define SMP2P_SET_VERSION_IO(hdr, version) \
++	SMP2P_SET_BITS_IO(hdr, SMP2P_VERSION_MASK, SMP2P_VERSION_BIT, version)
++#define SMP2P_GET_FEATURES_IO(hdr) \
++	SMP2P_GET_BITS_IO(hdr, SMP2P_FEATURE_MASK, SMP2P_FEATURE_BIT)
++#define SMP2P_GET_ENT_TOTAL_IO(hdr) \
++	SMP2P_GET_BITS_IO(hdr, SMP2P_ENT_TOTAL_MASK, SMP2P_ENT_TOTAL_BIT)
++#define SMP2P_GET_ENT_VALID_IO(hdr) \
++	SMP2P_GET_BITS_IO(hdr, SMP2P_ENT_VALID_MASK, SMP2P_ENT_VALID_BIT)
++#define SMP2P_SET_ENT_VALID_IO(hdr, entries) \
++	SMP2P_SET_BITS_IO(hdr, SMP2P_ENT_VALID_MASK, SMP2P_ENT_VALID_BIT, \
++		entries)
++#define SMP2P_GET_RESTART_DONE_IO(hdr) \
++	SMP2P_GET_BITS_IO(hdr, SMP2P_FLAGS_RESTART_DONE_MASK, \
++			SMP2P_FLAGS_RESTART_DONE_BIT)
++#define SMP2P_SET_RESTART_ACK_IO(hdr, value) \
++	SMP2P_SET_BITS_IO(hdr, SMP2P_FLAGS_RESTART_ACK_MASK, \
++			SMP2P_FLAGS_RESTART_ACK_BIT, value)
++
+ /* Loopback Command Macros */
+ #define SMP2P_RMT_CMD_TYPE_MASK 0x80000000
+ #define SMP2P_RMT_CMD_TYPE_BIT 31
+@@ -218,7 +255,7 @@ struct msm_smp2p_remote_mock {
+ 	struct completion cb_completion;
+ };
+ 
+-void smp2p_init_header(struct smp2p_smem *header_ptr, int local_pid,
++void smp2p_init_header(struct smp2p_smem __iomem *header_ptr, int local_pid,
+ 		int remote_pid, uint32_t features, uint32_t version);
+ void *msm_smp2p_get_remote_mock(void);
+ int smp2p_remote_mock_rx_interrupt(void);
+diff --git a/drivers/soc/qcom/watchdog_v2.c b/drivers/soc/qcom/watchdog_v2.c
+index 5781cb14..8d37a07f 100644
+--- a/drivers/soc/qcom/watchdog_v2.c
++++ b/drivers/soc/qcom/watchdog_v2.c
+@@ -790,7 +790,9 @@ static int init_watchdog(void)
+ 	return platform_driver_register(&msm_watchdog_driver);
+ }
+ 
++#ifdef CONFIG_ARM
+ EXPORT_COMPAT("qcom,msm-watchdog");
++#endif
+ pure_initcall(init_watchdog);
+ MODULE_DESCRIPTION("MSM Watchdog Driver");
+ MODULE_LICENSE("GPL v2");
+diff --git a/drivers/usb/gadget/f_fs.c b/drivers/usb/gadget/f_fs.c
+index 3353087a..ea026af8 100644
+--- a/drivers/usb/gadget/f_fs.c
++++ b/drivers/usb/gadget/f_fs.c
+@@ -739,6 +739,15 @@ static long ffs_ep0_ioctl(struct file *file, unsigned code, unsigned long value)
+ 	return ret;
+ }
+ 
++#ifdef CONFIG_COMPAT
++/* No pointers or longs behind these ioctls: 32-bit adbd can use them as is */
++static long ffs_ep0_compat_ioctl(struct file *file, unsigned code,
++				 unsigned long value)
++{
++	return ffs_ep0_ioctl(file, code, value);
++}
++#endif
++
+ static const struct file_operations ffs_ep0_operations = {
+ 	.llseek =	no_llseek,
+ 
+@@ -747,6 +756,9 @@ static const struct file_operations ffs_ep0_operations = {
+ 	.read =		ffs_ep0_read,
+ 	.release =	ffs_ep0_release,
+ 	.unlocked_ioctl =	ffs_ep0_ioctl,
++#ifdef CONFIG_COMPAT
++	.compat_ioctl =		ffs_ep0_compat_ioctl,
++#endif
+ };
+ 
+ 
+@@ -1039,6 +1051,14 @@ static long ffs_epfile_ioctl(struct file *file, unsigned code,
+ 	return ret;
+ }
+ 
++#ifdef CONFIG_COMPAT
++static long ffs_epfile_compat_ioctl(struct file *file, unsigned code,
++				    unsigned long value)
++{
++	return ffs_epfile_ioctl(file, code, value);
++}
++#endif
++
+ static const struct file_operations ffs_epfile_operations = {
+ 	.llseek =	no_llseek,
+ 
+@@ -1047,6 +1067,9 @@ static const struct file_operations ffs_epfile_operations = {
+ 	.read =		ffs_epfile_read,
+ 	.release =	ffs_epfile_release,
+ 	.unlocked_ioctl =	ffs_epfile_ioctl,
++#ifdef CONFIG_COMPAT
++	.compat_ioctl =		ffs_epfile_compat_ioctl,
++#endif
+ };
+ 
+ 
+diff --git a/arch/arm/mach-msm/include/dlog.h b/drivers/video/msm/mdss/dlog.h
+similarity index 100%
+rename from arch/arm/mach-msm/include/dlog.h
+rename to drivers/video/msm/mdss/dlog.h
+diff --git a/drivers/video/msm/mdss/dsi_v2.h b/drivers/video/msm/mdss/dsi_v2.h
+index 89ddd68b..fb11a470 100644
+--- a/drivers/video/msm/mdss/dsi_v2.h
++++ b/drivers/video/msm/mdss/dsi_v2.h
+@@ -15,7 +15,9 @@
+ #define DSI_V2_H
+ 
+ #include <linux/list.h>
++#ifdef CONFIG_ARM
+ #include <mach/scm-io.h>
++#endif
+ 
+ #include "mdss_dsi.h"
+ #include "mdss_panel.h"
+diff --git a/drivers/video/msm/mdss/mdss_dsi.h b/drivers/video/msm/mdss/mdss_dsi.h
+index 8bd506f0..bcbde977 100644
+--- a/drivers/video/msm/mdss/mdss_dsi.h
++++ b/drivers/video/msm/mdss/mdss_dsi.h
+@@ -16,7 +16,9 @@
+ 
+ #include <linux/list.h>
+ #include <linux/mdss_io_util.h>
++#ifdef CONFIG_ARM
+ #include <mach/scm-io.h>
++#endif
+ #include <linux/irqreturn.h>
+ #include <linux/pinctrl/consumer.h>
+ #include <linux/gpio.h>
+diff --git a/drivers/video/msm/mdss/mdss_panel.h b/drivers/video/msm/mdss/mdss_panel.h
+index 51810592..6a8958d2 100644
+--- a/drivers/video/msm/mdss/mdss_panel.h
++++ b/drivers/video/msm/mdss/mdss_panel.h
+@@ -21,7 +21,7 @@
+ #include <linux/debugfs.h>
+ 
+ #include <linux/lcd.h>
+-#include <dlog.h>
++#include "dlog.h"
+ /* panel id type */
+ struct panel_id {
+ 	u16 id;
+diff --git a/drivers/video/msm/mdss/mdss_qpic.h b/drivers/video/msm/mdss/mdss_qpic.h
+index 666ab8f4..14d3651c 100644
+--- a/drivers/video/msm/mdss/mdss_qpic.h
++++ b/drivers/video/msm/mdss/mdss_qpic.h
+@@ -15,7 +15,9 @@
+ #define MDSS_QPIC_H
+ 
+ #include <linux/list.h>
++#ifdef CONFIG_ARM
+ #include <mach/scm-io.h>
++#endif
+ #include <linux/msm-sps.h>
+ 
+ #include "mdss_panel.h"
+diff --git a/drivers/video/msm/mdss/samsung/ILI9881C_SKI550002/lm3632bl.c b/drivers/video/msm/mdss/samsung/ILI9881C_SKI550002/lm3632bl.c
+index 7acaa48c..0132682b 100755
+--- a/drivers/video/msm/mdss/samsung/ILI9881C_SKI550002/lm3632bl.c
++++ b/drivers/video/msm/mdss/samsung/ILI9881C_SKI550002/lm3632bl.c
+@@ -10,7 +10,9 @@
+  */
+ #include <linux/kernel.h>
+ #include <asm/unaligned.h>
++#ifdef CONFIG_ARM
+ #include <mach/board.h>
++#endif
+ #include <linux/input/mt.h>
+ #include <linux/of_gpio.h>
+ #include <linux/regulator/consumer.h>
+@@ -26,7 +28,6 @@
+ #include <linux/gpio.h>
+ #include <linux/miscdevice.h>
+ #include <linux/regulator/consumer.h>
+-#include <asm/mach-types.h>
+ #include <linux/device.h>
+ #include <linux/of_gpio.h>
+ #include <linux/mfd/lm3632.h>
+diff --git a/drivers/video/msm/mdss/samsung/S6D7AA0X62_BV050HDM/lm3632bl.c b/drivers/video/msm/mdss/samsung/S6D7AA0X62_BV050HDM/lm3632bl.c
+index 8069093f..2b8fab27 100755
+--- a/drivers/video/msm/mdss/samsung/S6D7AA0X62_BV050HDM/lm3632bl.c
++++ b/drivers/video/msm/mdss/samsung/S6D7AA0X62_BV050HDM/lm3632bl.c
+@@ -10,7 +10,9 @@
+  */
+ #include <linux/kernel.h>
+ #include <asm/unaligned.h>
++#ifdef CONFIG_ARM
+ #include <mach/board.h>
++#endif
+ #include <linux/input/mt.h>
+ #include <linux/of_gpio.h>
+ #include <linux/regulator/consumer.h>
+@@ -26,7 +28,6 @@
+ #include <linux/gpio.h>
+ #include <linux/miscdevice.h>
+ #include <linux/regulator/consumer.h>
+-#include <asm/mach-types.h>
+ #include <linux/device.h>
+ #include <linux/of_gpio.h>
+ #include <linux/mfd/lm3632.h>
+diff --git a/fs/buffer.c b/fs/buffer.c
+index 5f0c18d2..a3c5ddb8 100644
+--- a/fs/buffer.c
++++ b/fs/buffer.c
+@@ -662,8 +662,10 @@ static void __set_page_dirty(struct page *page,
+ 		account_page_dirtied(page, mapping);
+ 		radix_tree_tag_set(&mapping->page_tree,
+ 				page_index(page), PAGECACHE_TAG_DIRTY);
++#ifdef CONFIG_BLK_DEV_IO_TRACE
+ 		/* Save the task that is dirtying this page */
+ 		page->tsk_dirty = current;
++#endif
+ 	}
+ 	spin_unlock_irqrestore(&mapping->tree_lock, flags);
+ 	__mark_inode_dirty(mapping->host, I_DIRTY_PAGES);
+diff --git a/fs/dcache.c b/fs/dcache.c
+index e985424c..d6457b6d 100644
+--- a/fs/dcache.c
++++ b/fs/dcache.c
+@@ -3097,7 +3097,15 @@ ino_t find_inode_number(struct dentry *dir, struct qstr *name)
+ }
+ EXPORT_SYMBOL(find_inode_number);
+ 
++#if defined(CONFIG_64BIT) && defined(CONFIG_ARCH_MSM8916)
++/*
++ * The default grows with RAM and 8-byte buckets: 4x what the 32-bit kernel
++ * spends on the same 1.5GB phone. Android keeps a few tens of thousands here.
++ */
++static __initdata unsigned long dhash_entries = 65536;
++#else
+ static __initdata unsigned long dhash_entries;
++#endif
+ static int __init set_dhash_entries(char *str)
+ {
+ 	if (!str)
+diff --git a/fs/inode.c b/fs/inode.c
+index 395a9c20..380194bc 100644
+--- a/fs/inode.c
++++ b/fs/inode.c
+@@ -1730,7 +1730,15 @@ static void __wait_on_freeing_inode(struct inode *inode)
+ 	spin_lock(&inode_hash_lock);
+ }
+ 
++#if defined(CONFIG_64BIT) && defined(CONFIG_ARCH_MSM8916)
++/*
++ * The default grows with RAM and 8-byte buckets: 4x what the 32-bit kernel
++ * spends on the same 1.5GB phone. Android keeps a few tens of thousands here.
++ */
++static __initdata unsigned long ihash_entries = 32768;
++#else
+ static __initdata unsigned long ihash_entries;
++#endif
+ static int __init set_ihash_entries(char *str)
+ {
+ 	if (!str)
+diff --git a/include/linux/mm_types.h b/include/linux/mm_types.h
+index ec1d2b67..86e2c544 100644
+--- a/include/linux/mm_types.h
++++ b/include/linux/mm_types.h
+@@ -166,7 +166,9 @@ struct page {
+ #ifdef CONFIG_WANT_PAGE_DEBUG_FLAGS
+ 	unsigned long debug_flags;	/* Use atomic bitops on this */
+ #endif
++#ifdef CONFIG_BLK_DEV_IO_TRACE
+ 	struct task_struct *tsk_dirty;	/* task that sets this page dirty */
++#endif
+ 
+ #ifdef CONFIG_KMEMCHECK
+ 	/*
+diff --git a/include/linux/sec_debug.h b/include/linux/sec_debug.h
+index b91bdb14..1f345fa3 100644
+--- a/include/linux/sec_debug.h
++++ b/include/linux/sec_debug.h
+@@ -323,8 +323,16 @@ extern int kernel_sec_get_normal_pwroff(void);
+ extern void sec_param_restart_reason(const char *cmd);
+ #endif
+ 
++#ifdef CONFIG_SEC_DEBUG
+ extern bool kernel_sec_set_debug_level(int level);
+ extern int kernel_sec_get_debug_level(void);
++#else
++static inline bool kernel_sec_set_debug_level(int level) { return false; }
++static inline int kernel_sec_get_debug_level(void)
++{
++	return KERNEL_SEC_DEBUG_LEVEL_LOW;
++}
++#endif
+ extern int ssr_panic_handler_for_sec_dbg(void);
+ __weak void dump_all_task_info(void);
+ __weak void dump_cpu_stat(void);
+diff --git a/lib/lz4/Makefile b/lib/lz4/Makefile
+index 8085d04e..ef069079 100755
+--- a/lib/lz4/Makefile
++++ b/lib/lz4/Makefile
+@@ -1,3 +1,7 @@
++# only touches Normal memory, so unaligned loads/stores are fine and much faster
++CFLAGS_REMOVE_lz4_compress.o = -mstrict-align
++CFLAGS_REMOVE_lz4_decompress.o = -mstrict-align
++
+ obj-$(CONFIG_LZ4_COMPRESS) += lz4_compress.o
+ obj-$(CONFIG_LZ4HC_COMPRESS) += lz4hc_compress.o
+ obj-$(CONFIG_LZ4_DECOMPRESS) += lz4_decompress.o
+diff --git a/lib/lzo/Makefile b/lib/lzo/Makefile
+index f0f7d7ca..48b56ecf 100644
+--- a/lib/lzo/Makefile
++++ b/lib/lzo/Makefile
+@@ -1,3 +1,7 @@
++# only touches Normal memory, so unaligned loads/stores are fine and much faster
++CFLAGS_REMOVE_lzo1x_compress.o = -mstrict-align
++CFLAGS_REMOVE_lzo1x_decompress_safe.o = -mstrict-align
++
+ lzo_compress-objs := lzo1x_compress.o
+ lzo_decompress-objs := lzo1x_decompress_safe.o
+ 
+diff --git a/lib/lzo/lzodefs.h b/lib/lzo/lzodefs.h
+index 6710b83c..c5b6cab9 100644
+--- a/lib/lzo/lzodefs.h
++++ b/lib/lzo/lzodefs.h
+@@ -14,7 +14,7 @@
+ 
+ #define COPY4(dst, src)	\
+ 		put_unaligned(get_unaligned((const u32 *)(src)), (u32 *)(dst))
+-#if defined(__x86_64__)
++#if defined(__x86_64__) || defined(__aarch64__)
+ #define COPY8(dst, src)	\
+ 		put_unaligned(get_unaligned((const u64 *)(src)), (u64 *)(dst))
+ #else
+@@ -24,7 +24,7 @@
+ 
+ #if defined(__BIG_ENDIAN) && defined(__LITTLE_ENDIAN)
+ #error "conflicting endian definitions"
+-#elif defined(__x86_64__)
++#elif defined(__x86_64__) || defined(__aarch64__)
+ #define LZO_USE_CTZ64	1
+ #define LZO_USE_CTZ32	1
+ #elif defined(__i386__) || defined(__powerpc__)
+-- 
+2.53.0
+

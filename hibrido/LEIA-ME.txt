@@ -1,0 +1,20 @@
+Android hibrido do Galaxy On7 (SM-G600FY), LineageOS 17.1
+
+  su
+  sh hibrido.sh instalar
+  sh hibrido.sh estado
+  sh hibrido.sh tirar
+
+Antes, teste o kernel com o on7-arm64-v3.zip. Sem ele, isto fica parado.
+
+De onde vem cada peca
+- Bibliotecas de 64 bits: LineageOS 17.1 arm64 do ZenFone 2 Laser, que usa o
+  mesmo Snapdragon 410. Projeto Asus-MSM8916, versao 17.1-Z00xD_2.2:
+  github.com/Asus-MSM8916/lineage_OTA/releases
+  Codigo-fonte: github.com/LineageOS, ramo lineage-17.1.
+- system/framework/arm64: o Java da sua propria ROM (lineage-17.1-20261019)
+  compilado para arm64.
+- Driver de video de 64 bits: da Qualcomm, nao vem no pacote. O script baixa de
+  github.com/TheMuppets/proprietary_vendor_wileyfox e confere cada arquivo.
+- system/on7-dex2oat: dex2oat de 32 bits com gerador arm64, da mesma ROM do
+  ZenFone 2 Laser, mais uma copia do dex2oat da sua ROM para o resto.

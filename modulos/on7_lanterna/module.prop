@@ -1,0 +1,6 @@
+id=on7_lanterna
+name=On7 Lanterna
+version=1
+versionCode=1
+author=on7
+description=Botao padrao da lanterna funcionando no kernel arm64, sem o driver da camera

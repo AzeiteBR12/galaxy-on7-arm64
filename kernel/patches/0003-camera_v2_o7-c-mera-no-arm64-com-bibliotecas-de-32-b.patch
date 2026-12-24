@@ -1,0 +1,4805 @@
+From 47435f1bf671534277b65c5f36a2da45942e1b80 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 13:41:32 -0300
+Subject: [PATCH 3/3] =?UTF-8?q?camera=5Fv2=5Fo7:=20c=C3=A2mera=20no=20arm6?=
+ =?UTF-8?q?4=20com=20bibliotecas=20de=2032=20bits?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- msm_compat32.c converte cada ioctl de 32 para 64 bits na entrada
+- camada de compatibilidade do JPEG reescrita
+- relógios: -1 de 32 bits virava 4294967295 Hz em 64 bits
+- EEPROM: a LZO grava um size_t e o destino tinha 4 bytes
+- msm.c: espera pelo serviço da câmera limitada a 30 s
+- mensagens de depuração ligadas por msm_cam_debug
+
+Testado no SM-G600FY: os dois sensores são reconhecidos, a visualização
+funciona nas duas câmeras e a traseira salva fotos de 4128x3096. Foto
+frontal, flash e vídeo ainda não foram testados.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../msm8916_sec_o7lte_swaopen_defconfig       |   20 +-
+ .../media/platform/msm/camera_v2_o7/Makefile  |    4 +
+ .../platform/msm/camera_v2_o7/cam_debug.h     |   25 +
+ .../platform/msm/camera_v2_o7/camera/camera.c |    6 +-
+ .../include/media/msm_cam_sensor.h            | 1001 +------------
+ .../camera_v2_o7/include/media/msmb_camera.h  |  190 +--
+ .../camera_v2_o7/include/soc/qcom/camera2.h   |  167 +--
+ .../msm/camera_v2_o7/isp/msm_buf_mgr.c        |    4 +-
+ .../platform/msm/camera_v2_o7/isp/msm_isp.c   |   47 +-
+ .../platform/msm/camera_v2_o7/isp/msm_isp40.c |    2 +-
+ .../platform/msm/camera_v2_o7/isp/msm_isp44.c |    2 +-
+ .../msm/camera_v2_o7/isp/msm_isp_axi_util.c   |    2 +-
+ .../msm/camera_v2_o7/isp/msm_isp_util.c       |   67 +-
+ .../msm/camera_v2_o7/isp/msm_isp_util.h       |    2 +-
+ .../msm/camera_v2_o7/ispif/msm_ispif.c        |   15 +-
+ .../camera_v2_o7/jpeg_10/msm_jpeg_platform.c  |    2 +-
+ .../msm/camera_v2_o7/jpeg_10/msm_jpeg_sync.c  |  382 +++--
+ drivers/media/platform/msm/camera_v2_o7/msm.c |   55 +-
+ .../msm_buf_mgr/msm_generic_buf_mgr.c         |   75 +-
+ .../platform/msm/camera_v2_o7/msm_compat32.c  | 1331 +++++++++++++++++
+ .../media/platform/msm/camera_v2_o7/msm_sd.h  |    6 +
+ .../msm/camera_v2_o7/msm_vb2/msm_vb2.c        |    4 +-
+ .../msm/camera_v2_o7/pproc/cpp/msm_cpp.c      |   14 +-
+ .../msm/camera_v2_o7/pproc/vpe/msm_vpe.c      |    2 +-
+ .../sensor/actuator/msm_actuator.c            |    2 +-
+ .../msm/camera_v2_o7/sensor/cci/Makefile      |    1 +
+ .../msm/camera_v2_o7/sensor/cci/msm_cci.c     |    6 +-
+ .../msm/camera_v2_o7/sensor/csid/msm_csid.c   |    4 +-
+ .../camera_v2_o7/sensor/csiphy/msm_csiphy.c   |    6 +-
+ .../camera_v2_o7/sensor/eeprom/msm_eeprom.c   |   23 +-
+ .../msm/camera_v2_o7/sensor/eeprom/msm_otp.c  |    2 +-
+ .../msm/camera_v2_o7/sensor/flash/adp1660.c   |    2 +-
+ .../msm/camera_v2_o7/sensor/flash/bd7710.c    |    2 +-
+ .../msm/camera_v2_o7/sensor/flash/lm3642.c    |    2 +
+ .../camera_v2_o7/sensor/flash/msm_led_flash.c |    2 +-
+ .../sensor/flash/msm_led_i2c_trigger.c        |    6 +-
+ .../sensor/flash/msm_led_trigger.c            |    2 +-
+ .../platform/msm/camera_v2_o7/sensor/gc0339.c |    2 +
+ .../msm/camera_v2_o7/sensor/io/Makefile       |    2 +
+ .../sensor/io/msm_camera_cci_i2c.c            |    4 +-
+ .../sensor/io/msm_camera_dt_util.c            |    6 +-
+ .../sensor/io/msm_camera_i2c_mux.c            |    5 +-
+ .../sensor/io/msm_camera_io_util.c            |    6 +-
+ .../sensor/io/msm_camera_io_util.h            |   10 +
+ .../sensor/io/msm_camera_qup_i2c.c            |    4 +-
+ .../msm/camera_v2_o7/sensor/msm_sensor.c      |    6 +-
+ .../camera_v2_o7/sensor/msm_sensor_driver.c   |    2 +-
+ .../msm/camera_v2_o7/sensor/msm_sensor_init.c |    4 +-
+ include/media/msm_cam_sensor.h                |   93 --
+ include/media/msmb_isp.h                      |   18 -
+ include/media/msmb_pproc.h                    |   99 --
+ include/uapi/media/msmb_generic_buf_mgr.h     |    1 +
+ 52 files changed, 1766 insertions(+), 1981 deletions(-)
+ create mode 100644 drivers/media/platform/msm/camera_v2_o7/cam_debug.h
+ create mode 100644 drivers/media/platform/msm/camera_v2_o7/msm_compat32.c
+
+diff --git a/arch/arm64/configs/msm8916_sec_o7lte_swaopen_defconfig b/arch/arm64/configs/msm8916_sec_o7lte_swaopen_defconfig
+index 38456d2c..832ff2d7 100644
+--- a/arch/arm64/configs/msm8916_sec_o7lte_swaopen_defconfig
++++ b/arch/arm64/configs/msm8916_sec_o7lte_swaopen_defconfig
+@@ -43,9 +43,6 @@ CONFIG_FLED_SM5703=y
+ CONFIG_FLED_SM5703_EXT_GPIO=y
+ 
+ #CAMERA
+-CONFIG_S5K3L2XX=y
+-CONFIG_S5K5E3YX=y
+-CONFIG_CAMERA_SYSFS_V2=y
+ 
+ #AUDIO
+ CONFIG_RADIO_IRIS=y
+@@ -77,4 +74,19 @@ CONFIG_CHECK_SIMSLOT_COUNT_DT=y
+ CONFIG_SWAP=y
+ CONFIG_FRONTSWAP=y
+ CONFIG_ZSMALLOC=y
+-CONFIG_ZSWAP=y
+\ No newline at end of file
++CONFIG_ZSWAP=y
++
++# camera
++CONFIG_CAMERA_SYSFS_V2=y
++CONFIG_MSMB_CAMERA=y
++CONFIG_MSMB_JPEG=y
++CONFIG_MSM_CAMERA_SENSOR=y
++CONFIG_MSM_CCI=y
++CONFIG_MSM_CPP=y
++CONFIG_MSM_CSI30_HEADER=y
++CONFIG_MSM_CSID=y
++CONFIG_MSM_CSIPHY=y
++CONFIG_MSM_EEPROM=y
++CONFIG_MSM_ISPIF=y
++CONFIG_S5K3L2XX=y
++CONFIG_S5K5E3YX=y
+diff --git a/drivers/media/platform/msm/camera_v2_o7/Makefile b/drivers/media/platform/msm/camera_v2_o7/Makefile
+index 67001dd5..d555a398 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/Makefile
++++ b/drivers/media/platform/msm/camera_v2_o7/Makefile
+@@ -1,3 +1,6 @@
++subdir-ccflags-y += -include $(srctree)/drivers/media/platform/msm/camera_v2_o7/cam_debug.h
++# tirar esta linha na versão final
++subdir-ccflags-y += -DCAM_DEBUG_RUNTIME
+ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7
+ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/sensor
+ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/codecs
+@@ -8,6 +11,7 @@ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/camera
+ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/jpeg_10
+ 
+ obj-$(CONFIG_MSMB_CAMERA) += msm.o
++obj-$(CONFIG_COMPAT) += msm_compat32.o
+ obj-$(CONFIG_MSMB_CAMERA) += cam_dummy.o
+ obj-$(CONFIG_MSMB_CAMERA) += camera/
+ obj-$(CONFIG_MSMB_CAMERA) += msm_vb2/
+diff --git a/drivers/media/platform/msm/camera_v2_o7/cam_debug.h b/drivers/media/platform/msm/camera_v2_o7/cam_debug.h
+new file mode 100644
+index 00000000..ce87b32f
+--- /dev/null
++++ b/drivers/media/platform/msm/camera_v2_o7/cam_debug.h
+@@ -0,0 +1,25 @@
++/*
++ * Mensagens de depuração da câmera, ligadas com o aparelho funcionando:
++ *   echo 1 > /sys/module/msm/parameters/msm_cam_debug   (etapas)
++ *   echo 2 > /sys/module/msm/parameters/msm_cam_debug   (cada registrador)
++ * Incluído em todos os arquivos pelo Makefile. Sem CAM_DEBUG_RUNTIME as
++ * mensagens somem na compilação, como no original.
++ */
++#ifndef MSM_CAM_DEBUG_H
++#define MSM_CAM_DEBUG_H
++
++#ifndef CAM_DBG_LEVEL
++#define CAM_DBG_LEVEL 1
++#endif
++
++#ifdef CAM_DEBUG_RUNTIME
++extern int msm_cam_debug;
++#define cam_dbg(fmt, args...) do { \
++	if (unlikely(msm_cam_debug >= CAM_DBG_LEVEL)) \
++		pr_info(fmt, ##args); \
++} while (0)
++#else
++#define cam_dbg(fmt, args...) do { } while (0)
++#endif
++
++#endif
+diff --git a/drivers/media/platform/msm/camera_v2_o7/camera/camera.c b/drivers/media/platform/msm/camera_v2_o7/camera/camera.c
+index 2d55f363..4450f93b 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/camera/camera.c
++++ b/drivers/media/platform/msm/camera_v2_o7/camera/camera.c
+@@ -461,7 +461,7 @@ static int camera_v4l2_fh_open(struct file *filep)
+ {
+ 	struct msm_video_device *pvdev = video_drvdata(filep);
+ 	struct camera_v4l2_private *sp;
+-	unsigned int stream_id;
++	unsigned long stream_id;
+ 
+ 	sp = kzalloc(sizeof(*sp), GFP_KERNEL);
+ 	if (!sp) {
+@@ -536,7 +536,7 @@ static int camera_v4l2_open(struct file *filep)
+ 	int rc = 0;
+ 	struct v4l2_event event;
+ 	struct msm_video_device *pvdev = video_drvdata(filep);
+-	unsigned int opn_idx, idx;
++	unsigned long opn_idx, idx;
+ 	BUG_ON(!pvdev);
+ 
+ 	rc = camera_v4l2_fh_open(filep);
+@@ -607,7 +607,7 @@ static int camera_v4l2_open(struct file *filep)
+ 			goto session_fail;
+ 		}
+ 	}
+-	pr_debug("%s: Open stream_id=%d\n", __func__,
++	pr_debug("%s: Open stream_id=%lu\n", __func__,
+ 		   find_first_zero_bit(&opn_idx, MSM_CAMERA_STREAM_CNT_BITS));
+ 	idx |= (1 << find_first_zero_bit(&opn_idx, MSM_CAMERA_STREAM_CNT_BITS));
+ 	atomic_cmpxchg(&pvdev->opened, opn_idx, idx);
+diff --git a/drivers/media/platform/msm/camera_v2_o7/include/media/msm_cam_sensor.h b/drivers/media/platform/msm/camera_v2_o7/include/media/msm_cam_sensor.h
+index f5a56dbb..db1f09dd 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/include/media/msm_cam_sensor.h
++++ b/drivers/media/platform/msm/camera_v2_o7/include/media/msm_cam_sensor.h
+@@ -1,996 +1,5 @@
+-#ifndef __LINUX_MSM_CAM_SENSOR_H
+-#define __LINUX_MSM_CAM_SENSOR_H
+-
+-#ifdef MSM_CAMERA_BIONIC
+-#include <sys/types.h>
+-#endif
+-#include <linux/types.h>
+-#include <linux/v4l2-mediabus.h>
+-#include <linux/i2c.h>
+-
+-#define I2C_SEQ_REG_SETTING_MAX   5
+-#define I2C_SEQ_REG_DATA_MAX      256
+-#define MAX_CID                   16
+-
+-#define MSM_SENSOR_MCLK_8HZ   8000000
+-#define MSM_SENSOR_MCLK_16HZ  16000000
+-#define MSM_SENSOR_MCLK_24HZ  24000000
+-
+-#define GPIO_OUT_LOW          (0 << 1)
+-#define GPIO_OUT_HIGH         (1 << 1)
+-
+-#define CSI_EMBED_DATA        0x12
+-#define CSI_RESERVED_DATA_0   0x13
+-#define CSI_YUV422_8          0x1E
+-#define CSI_RAW8              0x2A
+-#define CSI_RAW10             0x2B
+-#define CSI_RAW12             0x2C
+-
+-#define CSI_DECODE_6BIT         0
+-#define CSI_DECODE_8BIT         1
+-#define CSI_DECODE_10BIT        2
+-#define CSI_DECODE_DPCM_10_8_10 5
+-
+-#define MAX_SENSOR_NAME 32
+-
+-#define MAX_ACT_MOD_NAME_SIZE 32
+-#define MAX_ACT_NAME_SIZE 32
+-#define NUM_ACTUATOR_DIR 2
+-#define MAX_ACTUATOR_SCENARIO 8
+-#define MAX_ACTUATOR_REGION 5
+-#define MAX_ACTUATOR_INIT_SET 50
+-#define MAX_ACTUATOR_REG_TBL_SIZE 50
+-#define MAX_ACTUATOR_AF_TOTAL_STEPS 1024
+-
+-#define MOVE_NEAR 0
+-#define MOVE_FAR  1
+-
+-#define MSM_ACTUATOR_MOVE_SIGNED_FAR -1
+-#define MSM_ACTUATOR_MOVE_SIGNED_NEAR  1
+-
+-#define MAX_EEPROM_NAME 32
+-
+-#define MAX_AF_ITERATIONS 3
+-#define MAX_NUMBER_OF_STEPS 47
+-
+-#define MAX_LED_TRIGGERS        3
+-
+-#define EXT_CAM_SENSOR_MODE     7
+-#define EXT_CAM_EXIF            9
+-//Focus related enums
+-#define EXT_CAM_AF              11
+-#define EXT_CAM_FOCUS           12
+-#define EXT_CAM_SET_TOUCHAF_POS	13
+-#define EXT_CAM_SET_AF_STATUS	14
+-#define EXT_CAM_GET_AF_STATUS	15
+-#define EXT_CAM_GET_AF_RESULT	16
+-#define EXT_CAM_SET_AF_STOP     17
+-#define EXT_CAM_FLASH_MODE      18
+-#define EXT_CAM_SET_FLASH       19
+-#define EXT_CAM_VT_MODE         20
+-
+-
+-//************************************* Native functionalities for YUV sensor added
+-#define EXT_CAM_EV			1
+-#define EXT_CAM_WB			2
+-#define EXT_CAM_METERING	3
+-#define EXT_CAM_ISO			4
+-#define EXT_CAM_EFFECT		5
+-#define EXT_CAM_SCENE_MODE	6
+-#define EXT_CAM_SENSOR_MODE	7
+-#define EXT_CAM_CONTRAST	8
+-#define EXT_CAM_EXIF		9
+-#define EXT_CAM_SET_AE_AWB	10
+-
+-//Exposure Compensation
+-#define CAMERA_EV_M4		0
+-#define CAMERA_EV_M3		1
+-#define CAMERA_EV_M2		2
+-#define CAMERA_EV_M1		3
+-#define CAMERA_EV_DEFAULT	4
+-#define CAMERA_EV_P1		5
+-#define CAMERA_EV_P2		6
+-#define CAMERA_EV_P3		7
+-#define CAMERA_EV_P4		8
+-
+-//White Balance
+-#define CAMERA_WHITE_BALANCE_OFF				0
+-#define CAMERA_WHITE_BALANCE_AUTO				1
+-#define CAMERA_WHITE_BALANCE_INCANDESCENT		2
+-#define CAMERA_WHITE_BALANCE_FLUORESCENT		3
+-#define CAMERA_WHITE_BALANCE_DAYLIGHT			5
+-#define CAMERA_WHITE_BALANCE_CLOUDY_DAYLIGHT	6
+-
+-//Metering
+-#define CAMERA_AVERAGE			0
+-#define CAMERA_CENTER_WEIGHT	1
+-#define CAMERA_SPOT				2
+-
+-//ISO
+-#define CAMERA_ISO_MODE_AUTO	0
+-#define CAMERA_ISO_MODE_50		1
+-#define CAMERA_ISO_MODE_100		2
+-#define CAMERA_ISO_MODE_200		3
+-#define CAMERA_ISO_MODE_400		4
+-#define CAMERA_ISO_MODE_800		5
+-
+-//Effect
+-#define CAMERA_EFFECT_OFF			0
+-#define CAMERA_EFFECT_MONO			1
+-#define CAMERA_EFFECT_NEGATIVE		2
+-#define CAMERA_EFFECT_SOLARIZE		3
+-#define CAMERA_EFFECT_SEPIA			4
+-#define CAMERA_EFFECT_POSTERIZE		5
+-#define CAMERA_EFFECT_WHITEBOARD	6
+-#define CAMERA_EFFECT_BLACKBOARD	7
+-#define CAMERA_EFFECT_AQUA			8
+-#define CAMERA_EFFECT_EMBOSS		9
+-#define CAMERA_EFFECT_SKETCH		10
+-#define CAMERA_EFFECT_NEON			11
+-#if defined(CONFIG_MACH_GT5NOTE10_KOR_OPEN)
+-#define CAMERA_EFFECT_VINTAGE_WARM     12
+-#define CAMERA_EFFECT_VINTAGE_COOL     13
+-#define CAMERA_EFFECT_BLUE             14
+-#define CAMERA_EFFECT_ORANGE           15
+-#define CAMERA_EFFECT_GREEN            16
+-#define CAMERA_EFFECT_BEAUTY           17
+-#define CAMERA_EFFECT_MAX              18
+-#else
+-#define CAMERA_EFFECT_WASHED		12
+-#define CAMERA_EFFECT_VINTAGE_WARM	13
+-#define CAMERA_EFFECT_VINTAGE_COLD	14
+-#define CAMERA_EFFECT_POINT_COLOR_1	15
+-#define CAMERA_EFFECT_POINT_COLOR_2	16
+-#define CAMERA_EFFECT_POINT_COLOR_3	17
+-#define CAMERA_EFFECT_POINT_COLOR_4	18
+-#define CAMERA_EFFECT_CARTOONIZE	19
+-#define CAMERA_EFFECT_MAX			20
+-#endif
+-
+-//scene mode
+-#define CAMERA_SCENE_AUTO           0
+-#define CAMERA_SCENE_LANDSCAPE      3
+-#define CAMERA_SCENE_NIGHT          6
+-#define CAMERA_SCENE_BEACH          7
+-#define CAMERA_SCENE_PORTRAIT       8
+-#define CAMERA_SCENE_SPORT          9
+-#define CAMERA_SCENE_FIRE           11
+-#define CAMERA_SCENE_SUNSET         12
+-#define CAMERA_SCENE_PARTY          13
+-#define CAMERA_SCENE_CANDLE         14
+-#define CAMERA_SCENE_AGAINST_LIGHT  16
+-#define CAMERA_SCENE_FALL           17
+-#define CAMERA_SCENE_TEXT           19
+-#define CAMERA_SCENE_DAWN           21	//need to check
+-
+-
+-#define CAMERA_CONTRAST_LV0			0
+-#define CAMERA_CONTRAST_LV1			1
+-#define CAMERA_CONTRAST_LV2			2
+-#define CAMERA_CONTRAST_LV3			3
+-#define CAMERA_CONTRAST_LV4			4
+-#define CAMERA_CONTRAST_LV5			5
+-#define CAMERA_CONTRAST_LV6			6
+-#define CAMERA_CONTRAST_LV7			7
+-#define CAMERA_CONTRAST_LV8			8
+-#define CAMERA_CONTRAST_LV9			9
+-
+-
+-enum sensor_stats_type {
+-	YRGB,
+-	YYYY,
+-};
+-
+-#define CAMERA_MODE_INIT                0
+-#define CAMERA_MODE_PREVIEW             1
+-#define CAMERA_MODE_CAPTURE             2
+-#define CAMERA_MODE_RECORDING           3
+-
+-//Flash modes
+-#define CAMERA_FLASH_OFF        0
+-#define CAMERA_FLASH_ON         2
+-#define CAMERA_FLASH_AUTO       1
+-#define CAMERA_FLASH_TORCH      3 
+-
+-//AF modes
+-#define CAMERA_AF_AUTO          0
+-#define CAMERA_AF_MACRO         2
+-#define CAMERA_AF_OCR           3
+-
+-enum flash_type {
+-#if !defined(CONFIG_FLED_SM5701)
+-	LED_FLASH = 1,
+-#endif
+-	STROBE_FLASH,
+-	GPIO_FLASH
+-};
+-
+-enum msm_camera_i2c_reg_addr_type {
+-	MSM_CAMERA_I2C_BYTE_ADDR = 1,
+-	MSM_CAMERA_I2C_WORD_ADDR,
+-	MSM_CAMERA_I2C_3B_ADDR,
+-	MSM_CAMERA_I2C_ADDR_TYPE_MAX,
+-};
+-
+-enum msm_camera_i2c_data_type {
+-	MSM_CAMERA_I2C_BYTE_DATA = 1,
+-	MSM_CAMERA_I2C_WORD_DATA,
+-	MSM_CAMERA_I2C_VARIABLE_LENGTH_DATA,
+-	MSM_CAMERA_I2C_SET_BYTE_MASK,
+-	MSM_CAMERA_I2C_UNSET_BYTE_MASK,
+-	MSM_CAMERA_I2C_SET_WORD_MASK,
+-	MSM_CAMERA_I2C_UNSET_WORD_MASK,
+-	MSM_CAMERA_I2C_SET_BYTE_WRITE_MASK_DATA,
+-	MSM_CAMERA_I2C_BURST_DATA,
+-	MSM_CAMERA_I2C_DATA_TYPE_MAX,
+-};
+-
+-enum msm_sensor_power_seq_type_t {
+-	SENSOR_CLK,
+-	SENSOR_GPIO,
+-	SENSOR_VREG,
+-	SENSOR_I2C_MUX,
+-};
+-
+-enum msm_sensor_clk_type_t {
+-	SENSOR_CAM_MCLK,
+-	SENSOR_CAM_CLK,
+-	SENSOR_CAM_CLK_MAX,
+-};
+-
+-enum msm_sensor_power_seq_gpio_t {
+-	SENSOR_GPIO_RESET,
+-	SENSOR_GPIO_STANDBY,
+-	SENSOR_GPIO_AF_PWDM,
+-	SENSOR_GPIO_VIO,
+-	SENSOR_GPIO_VANA,
+-	SENSOR_GPIO_VDIG,
+-	SENSOR_GPIO_VAF,
+-	SENSOR_GPIO_FL_EN,
+-	SENSOR_GPIO_FL_NOW,
+-	SENSOR_GPIO_FL_RESET,
+-	SENSOR_GPIO_VT_RESET,
+-	SENSOR_GPIO_VT_STANDBY,
+-	SENSOR_GPIO_EXT_VANA_POWER,
+-	SENSOR_GPIO_EXT_CAMIO_EN,
+-	SENSOR_GPIO_MAX,
+-};
+-
+-enum msm_camera_vreg_name_t {
+-	CAM_VDIG,
+-	CAM_VIO,
+-	CAM_VANA,
+-	CAM_VAF,
+-	CAM_VREG_MAX,
+-};
+-
+-#if defined (CONFIG_CAMERA_SYSFS_V2)
+-enum msm_camera_cam_info_isp {
+-	CAM_INFO_ISP_TYPE_INTERNAL = 0,
+-	CAM_INFO_ISP_TYPE_EXTERNAL,
+-	CAM_INFO_ISP_TYPE_SOC,
+-};
+-
+-enum msm_camera_cam_info_cal_mem {
+-	CAM_INFO_CAL_MEM_TYPE_NONE = 0,
+-	CAM_INFO_CAL_MEM_TYPE_FROM,
+-	CAM_INFO_CAL_MEM_TYPE_EEPROM,
+-	CAM_INFO_CAL_MEM_TYPE_OTP,
+-};
+-
+-enum msm_camera_cam_info_read_ver {
+-	CAM_INFO_READ_VER_SYSFS = 0,
+-	CAM_INFO_READ_VER_CAMON,
+-};
+-
+-enum msm_camera_cam_info_core_voltage {
+-	CAM_INFO_CORE_VOLT_NONE = 0,
+-	CAM_INFO_CORE_VOLT_USE,
+-};
+-
+-enum msm_camera_cam_info_upgrade {
+-	CAM_INFO_FW_UPGRADE_NONE = 0,
+-	CAM_INFO_FW_UPGRADE_SYSFS,
+-	CAM_INFO_FW_UPGRADE_CAMON,
+-};
+-
+-enum msm_camera_cam_info_companion {
+-	CAM_INFO_COMPANION_NONE = 0,
+-	CAM_INFO_COMPANION_USE,
+-};
+-
+-enum msm_camera_cam_info_ois {
+-	CAM_INFO_OIS_NONE = 0,
+-	CAM_INFO_OIS_USE,
+-};
+-#endif
+-
+-enum msm_sensor_resolution_t {
+-	MSM_SENSOR_RES_FULL,
+-	MSM_SENSOR_RES_QTR,
+-	MSM_SENSOR_RES_2,
+-	MSM_SENSOR_RES_3,
+-	MSM_SENSOR_RES_4,
+-	MSM_SENSOR_RES_5,
+-	MSM_SENSOR_RES_6,
+-	MSM_SENSOR_RES_7,
+-	MSM_SENSOR_RES_8,
+-	MSM_SENSOR_RES_9,
+-	MSM_SENSOR_RES_10,
+-	MSM_SENSOR_RES_11,
+-	MSM_SENSOR_RES_12,
+-	MSM_SENSOR_RES_13,
+-	MSM_SENSOR_INVALID_RES,
+-};
+-
+-enum msm_camera_stream_type_t {
+-	MSM_CAMERA_STREAM_PREVIEW,
+-	MSM_CAMERA_STREAM_SNAPSHOT,
+-	MSM_CAMERA_STREAM_VIDEO,
+-	MSM_CAMERA_STREAM_INVALID,
+-};
+-
+-enum sensor_sub_module_t {
+-	SUB_MODULE_SENSOR,
+-	SUB_MODULE_CHROMATIX,
+-	SUB_MODULE_ACTUATOR,
+-	SUB_MODULE_EEPROM,
+-	SUB_MODULE_LED_FLASH,
+-	SUB_MODULE_STROBE_FLASH,
+-	SUB_MODULE_CSID,
+-	SUB_MODULE_CSID_3D,
+-	SUB_MODULE_CSIPHY,
+-	SUB_MODULE_CSIPHY_3D,
+-	SUB_MODULE_MAX,
+-};
+-
+-enum {
+-	MSM_CAMERA_EFFECT_MODE_OFF,
+-	MSM_CAMERA_EFFECT_MODE_MONO,
+-	MSM_CAMERA_EFFECT_MODE_NEGATIVE,
+-	MSM_CAMERA_EFFECT_MODE_SOLARIZE,
+-	MSM_CAMERA_EFFECT_MODE_SEPIA,
+-	MSM_CAMERA_EFFECT_MODE_POSTERIZE,
+-	MSM_CAMERA_EFFECT_MODE_WHITEBOARD,
+-	MSM_CAMERA_EFFECT_MODE_BLACKBOARD,
+-	MSM_CAMERA_EFFECT_MODE_AQUA,
+-	MSM_CAMERA_EFFECT_MODE_EMBOSS,
+-	MSM_CAMERA_EFFECT_MODE_SKETCH,
+-	MSM_CAMERA_EFFECT_MODE_NEON,
+-	MSM_CAMERA_EFFECT_MODE_MAX
+-};
+-
+-enum {
+-	MSM_CAMERA_WB_MODE_AUTO,
+-	MSM_CAMERA_WB_MODE_CUSTOM,
+-	MSM_CAMERA_WB_MODE_INCANDESCENT,
+-	MSM_CAMERA_WB_MODE_FLUORESCENT,
+-	MSM_CAMERA_WB_MODE_WARM_FLUORESCENT,
+-	MSM_CAMERA_WB_MODE_DAYLIGHT,
+-	MSM_CAMERA_WB_MODE_CLOUDY_DAYLIGHT,
+-	MSM_CAMERA_WB_MODE_TWILIGHT,
+-	MSM_CAMERA_WB_MODE_SHADE,
+-	MSM_CAMERA_WB_MODE_OFF,
+-	MSM_CAMERA_WB_MODE_MAX
+-};
+-
+-enum {
+-	MSM_CAMERA_SCENE_MODE_OFF,
+-	MSM_CAMERA_SCENE_MODE_AUTO,
+-	MSM_CAMERA_SCENE_MODE_LANDSCAPE,
+-	MSM_CAMERA_SCENE_MODE_SNOW,
+-	MSM_CAMERA_SCENE_MODE_BEACH,
+-	MSM_CAMERA_SCENE_MODE_SUNSET,
+-	MSM_CAMERA_SCENE_MODE_NIGHT,
+-	MSM_CAMERA_SCENE_MODE_PORTRAIT,
+-	MSM_CAMERA_SCENE_MODE_BACKLIGHT,
+-	MSM_CAMERA_SCENE_MODE_SPORTS,
+-	MSM_CAMERA_SCENE_MODE_ANTISHAKE,
+-	MSM_CAMERA_SCENE_MODE_FLOWERS,
+-	MSM_CAMERA_SCENE_MODE_CANDLELIGHT,
+-	MSM_CAMERA_SCENE_MODE_FIREWORKS,
+-	MSM_CAMERA_SCENE_MODE_PARTY,
+-	MSM_CAMERA_SCENE_MODE_NIGHT_PORTRAIT,
+-	MSM_CAMERA_SCENE_MODE_THEATRE,
+-	MSM_CAMERA_SCENE_MODE_ACTION,
+-	MSM_CAMERA_SCENE_MODE_AR,
+-	MSM_CAMERA_SCENE_MODE_FACE_PRIORITY,
+-	MSM_CAMERA_SCENE_MODE_BARCODE,
+-	MSM_CAMERA_SCENE_MODE_HDR,
+-	MSM_CAMERA_SCENE_MODE_MAX
+-};
+-
+-enum csid_cfg_type_t {
+-	CSID_INIT,
+-	CSID_CFG,
+-	CSID_RELEASE,
+-};
+-
+-enum csiphy_cfg_type_t {
+-	CSIPHY_INIT,
+-	CSIPHY_CFG,
+-	CSIPHY_RELEASE,
+-};
+-
+-enum camera_vreg_type {
+-	REG_LDO,
+-	REG_VS,
+-	REG_GPIO,
+-};
+-
+-enum sensor_af_e {
+-    SENSOR_AF_CANCEL = 1,
+-    SENSOR_AF_START,
+-    SENSOR_AF_PRE_FLASH_ON,
+-    SENSOR_AF_PRE_FLASH_OFF,
+-    SENSOR_AF_PRE_FLASH_AE_STABLE,
+-};
+-
+-struct msm_sensor_gpio_config {
+-enum msm_sensor_power_seq_gpio_t gpio_name;
+-uint8_t config_val;
+-};
+-
+-enum sensor_af_t {
+-	SENSOR_AF_FOCUSSED,
+-	SENSOR_AF_NOT_FOCUSSED,
+-};
+-
+-struct msm_sensor_power_setting {
+-	enum msm_sensor_power_seq_type_t seq_type;
+-	uint16_t seq_val;
+-	long config_val;
+-	uint16_t delay;
+-	void *data[10];
+-};
+-
+-struct msm_sensor_power_setting_array {
+-	struct msm_sensor_power_setting *power_setting;
+-	uint16_t size;
+-	struct msm_sensor_power_setting *power_down_setting;
+-	uint16_t size_down;
+-};
+-
+-struct msm_sensor_id_info_t {
+-	uint16_t sensor_id_reg_addr;
+-	uint16_t sensor_id;
+-};
+-
+-enum msm_sensor_camera_id_t {
+-	CAMERA_0,
+-	CAMERA_1,
+-	CAMERA_2,
+-	CAMERA_3,
+-	MAX_CAMERAS,
+-};
+-
+-enum cci_i2c_master_t {
+-	MASTER_0,
+-	MASTER_1,
+-	MASTER_MAX,
+-};
+-
+-enum camb_position_t {
+-	BACK_CAMERA_B,
+-	FRONT_CAMERA_B,
+-	INVALID_CAMERA_B,
+-};
+-
+-struct msm_sensor_info_t {
+-	char     sensor_name[MAX_SENSOR_NAME];
+-	uint32_t session_id;
+-	int32_t  subdev_id[SUB_MODULE_MAX];
+-	uint8_t  is_mount_angle_valid;
+-	uint32_t sensor_mount_angle;
+-	int modes_supported;
+-	enum camb_position_t position;
+-};
+-
+-enum i2c_freq_mode_t {
+-	I2C_STANDARD_MODE,
+-	I2C_FAST_MODE,
+-	I2C_CUSTOM_MODE,
+-	I2C_MAX_MODES,
+-};
+-
+-struct msm_camera_i2c_reg_array {
+-	uint16_t reg_addr;
+-	uint16_t reg_data;
+-	uint8_t  data_type;
+-	uint32_t delay;
+-};
+-
+-struct msm_camera_i2c_burst_reg_array {
+-	uint16_t reg_addr;
+-	uint8_t *reg_burst_data;
+-	uint16_t reg_data_size;
+-	uint32_t delay;
+-};
+-
+-struct msm_camera_i2c_reg_setting {
+-	void *reg_setting;
+-	  // KK ML ONLY struct msm_camera_i2c_reg_array *reg_setting;
+-	uint16_t size;
+-	enum msm_camera_i2c_reg_addr_type addr_type;
+-	enum msm_camera_i2c_data_type data_type;
+-	uint16_t delay;
+-};
+-
+-struct msm_camera_i2c_seq_reg_array {
+-	uint16_t reg_addr;
+-	uint8_t reg_data[I2C_SEQ_REG_DATA_MAX];
+-	uint16_t reg_data_size;
+-};
+-
+-struct msm_camera_i2c_seq_reg_setting {
+-	struct msm_camera_i2c_seq_reg_array *reg_setting;
+-	uint16_t size;
+-	enum msm_camera_i2c_reg_addr_type addr_type;
+-	uint16_t delay;
+-};
+-
+-struct msm_camera_i2c_array_write_config {
+-	struct msm_camera_i2c_reg_setting conf_array;
+-	uint16_t slave_addr;
+-};
+-
+-struct msm_camera_i2c_read_config {
+-	uint16_t slave_addr;
+-	uint16_t reg_addr;
+-	enum msm_camera_i2c_data_type data_type;
+-	uint16_t *data;
+-};
+-
+-struct msm_camera_csid_vc_cfg {
+-	uint8_t cid;
+-	uint8_t dt;
+-	uint8_t decode_format;
+-};
+-
+-struct msm_camera_csid_lut_params {
+-	uint8_t num_cid;
+-	struct msm_camera_csid_vc_cfg *vc_cfg[MAX_CID];
+-};
+-
+-struct msm_camera_csid_params {
+-	uint8_t lane_cnt;
+-	uint16_t lane_assign;
+-	uint8_t phy_sel;
+-	struct msm_camera_csid_lut_params lut_params;
+-};
+-
+-struct msm_camera_csiphy_params {
+-	uint8_t lane_cnt;
+-	uint8_t settle_cnt;
+-	uint16_t lane_mask;
+-	uint8_t combo_mode;
+-	uint8_t csid_core;
+-};
+-
+-struct msm_camera_csi2_params {
+-	struct msm_camera_csid_params csid_params;
+-	struct msm_camera_csiphy_params csiphy_params;
+-};
+-
+-struct msm_camera_csi_lane_params {
+-	uint16_t csi_lane_assign;
+-	uint16_t csi_lane_mask;
+-};
+-
+-struct csi_lane_params_t {
+-	uint16_t csi_lane_assign;
+-	uint8_t csi_lane_mask;
+-	uint8_t csi_if;
+-	uint8_t csid_core[2];
+-	uint8_t csi_phy_sel;
+-};
+-
+-struct camera_vreg_t {
+-	const char *reg_name;
+-	enum camera_vreg_type type;
+-	int min_voltage;
+-	int max_voltage;
+-	int op_mode;
+-	uint32_t delay;
+-#if defined(CONFIG_CAM_DUAL_POWER_SEQ)
+-	void *regulator[1];
+-#endif
+-};
+-
+-enum camerab_mode_t {
+-	CAMERA_MODE_2D_B = (1<<0),
+-	CAMERA_MODE_3D_B = (1<<1),
+-	CAMERA_MODE_INVALID = (1<<2),
+-};
+-
+-struct msm_sensor_init_params {
+-	/* mask of modes supported: 2D, 3D */
+-	int                 modes_supported;
+-	/* sensor position: front, back */
+-	enum camb_position_t position;
+-	/* sensor mount angle */
+-	uint32_t            sensor_mount_angle;
+-};
+-
+-struct msm_camera_sensor_slave_info {
+-	char sensor_name[32];
+-	char eeprom_name[32];
+-	char actuator_name[32];
+-	enum msm_sensor_camera_id_t camera_id;
+-	uint16_t slave_addr;
+-	enum i2c_freq_mode_t i2c_freq_mode;
+-	enum msm_camera_i2c_reg_addr_type addr_type;
+-	enum msm_camera_i2c_data_type data_type;
+-	struct msm_sensor_id_info_t sensor_id_info;
+-	struct msm_sensor_power_setting_array power_setting_array;
+-	uint8_t  is_init_params_valid;
+-	struct msm_sensor_init_params sensor_init_params;
+-	uint8_t is_probe_succeed;
+-	char subdev_name[32];
+-	struct msm_sensor_info_t sensor_info;
+-};
+-
+-struct sensorb_cfg_data {
+-    int cfgtype;
+-    int flicker_type;
+-    union {
+-		struct msm_sensor_info_t      sensor_info;
+-		struct msm_sensor_init_params sensor_init_params;
+-		void                         *setting;
+-	} cfg;
+-};
+-
+-struct csid_cfg_data {
+-	enum csid_cfg_type_t cfgtype;
+-	union {
+-		uint32_t csid_version;
+-		struct msm_camera_csid_params *csid_params;
+-	} cfg;
+-};
+-
+-struct csiphy_cfg_data {
+-	enum csiphy_cfg_type_t cfgtype;
+-	union {
+-		struct msm_camera_csiphy_params *csiphy_params;
+-		struct msm_camera_csi_lane_params *csi_lane_params;
+-	} cfg;
+-};
+-
+-enum eeprom_cfg_type_t {
+-	CFG_EEPROM_GET_INFO,
+-	CFG_EEPROM_GET_CAL_DATA,
+-	CFG_EEPROM_READ_CAL_DATA,
+-	CFG_EEPROM_READ_DATA,
+-	CFG_EEPROM_READ_COMPRESSED_DATA,
+-	CFG_EEPROM_WRITE_DATA,
+-	CFG_EEPROM_GET_ERASESIZE,
+-	CFG_EEPROM_ERASE,
+-	CFG_EEPROM_POWER_ON,
+-	CFG_EEPROM_POWER_OFF,
+-	CFG_EEPROM_READ_DATA_FROM_HW,
+-	CFG_EEPROM_GET_MM_INFO,
+-	CFG_EEPROM_GET_FW_VERSION_INFO,
+-};
+-
+-struct eeprom_get_t {
+-	uint32_t num_bytes;
+-};
+-
+-struct eeprom_read_t {
+-	uint8_t *dbuffer;
+-	uint32_t num_bytes;
+-	uint32_t addr;
+-	uint32_t comp_size;
+-};
+-
+-struct eeprom_write_t {
+-	uint8_t *dbuffer;
+-	uint32_t num_bytes;
+-	uint32_t addr;
+-	uint32_t *write_size;
+-	uint8_t compress;
+-};
+-
+-struct eeprom_erase_t {
+-	uint32_t num_bytes;
+-	uint32_t addr;
+-};
+-
+-struct eeprom_get_cmm_t {
+-	uint32_t cmm_support;
+-	uint32_t cmm_compression;
+-	uint32_t cmm_size;
+-};
+-
+-struct msm_eeprom_cfg_data {
+-	enum eeprom_cfg_type_t cfgtype;
+-	uint8_t is_supported;
+-	union {
+-		char eeprom_name[MAX_SENSOR_NAME];
+-		struct eeprom_get_t get_data;
+-		struct eeprom_read_t read_data;
+-		struct eeprom_write_t write_data;
+-		struct eeprom_erase_t erase_data;
+-		struct eeprom_get_cmm_t get_cmm_data;
+-	} cfg;
+-};
+-
+-enum msm_sensor_cfg_type_t {
+-	CFG_SET_SLAVE_INFO,
+-	CFG_SLAVE_READ_I2C,
+-	CFG_WRITE_I2C_ARRAY,
+-	CFG_SLAVE_WRITE_I2C_ARRAY,
+-	CFG_WRITE_I2C_SEQ_ARRAY,
+-	CFG_POWER_UP,
+-	CFG_POWER_DOWN,
+-	CFG_SET_STOP_STREAM_SETTING,
+-	CFG_GET_SENSOR_INFO,
+-	CFG_GET_SENSOR_INIT_PARAMS,
+-	CFG_SET_INIT_SETTING,
+-	CFG_SET_RESOLUTION,
+-	CFG_SET_STOP_STREAM,
+-	CFG_SET_START_STREAM,
+-	CFG_SET_GPIO_STATE,
+-	CFG_SET_SENSOR_OTP_CAL, // Randy 10.08
+-	CFG_SET_SATURATION,
+-	CFG_SET_CONTRAST,
+-	CFG_SET_SHARPNESS,
+-	CFG_SET_ISO,
+-	CFG_SET_EXPOSURE_COMPENSATION,
+-	CFG_SET_ANTIBANDING,
+-	CFG_SET_BESTSHOT_MODE,
+-	CFG_SET_EFFECT,
+-	CFG_SET_WHITE_BALANCE,
+-	CFG_SET_AUTOFOCUS,
+-	CFG_CANCEL_AUTOFOCUS,
+-	CFG_SET_STREAM_TYPE,
+-};
+-
+-enum msm_actuator_cfg_type_t {
+-	CFG_GET_ACTUATOR_INFO,
+-	CFG_SET_ACTUATOR_INFO,
+-	CFG_SET_DEFAULT_FOCUS,
+-	CFG_MOVE_FOCUS,
+-	CFG_SET_POSITION,
+-	CFG_ACTUATOR_POWERDOWN,
+-	CFG_ACTUATOR_POWERUP,
+-	CFG_SET_ACTUATOR_SW_LANDING,
+-	CFG_ACTUATOR_INIT,
+-};
+-
+-enum actuator_type {
+-	ACTUATOR_VCM,
+-	ACTUATOR_PIEZO,
+-	ACTUATOR_HALL_EFFECT,
+-	ACTUATOR_HVCM,
+-	ACTUATOR_DW9804,
+-};
+-
+-enum msm_actuator_data_type {
+-	MSM_ACTUATOR_BYTE_DATA = 1,
+-	MSM_ACTUATOR_WORD_DATA,
+-};
+-
+-enum msm_actuator_addr_type {
+-	MSM_ACTUATOR_BYTE_ADDR = 1,
+-	MSM_ACTUATOR_WORD_ADDR,
+-};
+-
+-enum msm_actuator_i2c_operation {
+-	MSM_ACT_WRITE = 0,
+-	MSM_ACT_POLL,
+-};
+-
+-struct reg_settings_t {
+-	uint16_t reg_addr;
+-	enum msm_actuator_addr_type addr_type;
+-	uint16_t reg_data;
+-	enum msm_actuator_data_type data_type;
+-	enum msm_actuator_i2c_operation i2c_operation;
+-	uint32_t delay;
+-};
+-
+-struct region_params_t {
+-	/* [0] = ForwardDirection Macro boundary
+-	   [1] = ReverseDirection Inf boundary
+-	*/
+-	uint16_t step_bound[2];
+-	uint16_t code_per_step;
+-};
+-
+-struct damping_params_t {
+-	uint32_t damping_step;
+-	uint32_t damping_delay;
+-	uint32_t hw_params;
+-};
+-
+-struct msm_actuator_move_params_t {
+-	int8_t dir;
+-	int8_t sign_dir;
+-	int16_t dest_step_pos;
+-	int32_t num_steps;
+-	uint16_t curr_lens_pos;
+-	struct damping_params_t *ringing_params;
+-};
+-
+-struct msm_actuator_tuning_params_t {
+-	int16_t initial_code;
+-	uint16_t pwd_step;
+-	uint16_t region_size;
+-	uint32_t total_steps;
+-	struct region_params_t *region_params;
+-};
+-
+-struct msm_actuator_params_t {
+-	enum actuator_type act_type;
+-	uint8_t reg_tbl_size;
+-	uint16_t data_size;
+-	uint16_t init_setting_size;
+-	uint32_t i2c_addr;
+-	enum msm_actuator_addr_type i2c_addr_type;
+-	enum msm_actuator_data_type i2c_data_type;
+-	struct msm_actuator_reg_params_t *reg_tbl_params;
+-	struct reg_settings_t *init_settings;
+-};
+-
+-struct msm_actuator_set_info_t {
+-	struct msm_actuator_params_t actuator_params;
+-	struct msm_actuator_tuning_params_t af_tuning_params;
+-};
+-
+-struct msm_actuator_get_info_t {
+-	uint32_t focal_length_num;
+-	uint32_t focal_length_den;
+-	uint32_t f_number_num;
+-	uint32_t f_number_den;
+-	uint32_t f_pix_num;
+-	uint32_t f_pix_den;
+-	uint32_t total_f_dist_num;
+-	uint32_t total_f_dist_den;
+-	uint32_t hor_view_angle_num;
+-	uint32_t hor_view_angle_den;
+-	uint32_t ver_view_angle_num;
+-	uint32_t ver_view_angle_den;
+-};
+-
+-enum af_camera_name {
+-	ACTUATOR_MAIN_CAM_0,
+-	ACTUATOR_MAIN_CAM_1,
+-	ACTUATOR_MAIN_CAM_2,
+-	ACTUATOR_MAIN_CAM_3,
+-	ACTUATOR_MAIN_CAM_4,
+-	ACTUATOR_MAIN_CAM_5,
+-	ACTUATOR_WEB_CAM_0,
+-	ACTUATOR_WEB_CAM_1,
+-	ACTUATOR_WEB_CAM_2,
+-};
+-
+-
+-struct msm_actuator_set_position_t {
+-	uint16_t number_of_steps;
+-	uint16_t pos[MAX_NUMBER_OF_STEPS];
+-	uint16_t delay[MAX_NUMBER_OF_STEPS];
+-};
+-
+-struct msm_actuator_cfg_data {
+-	int cfgtype;
+-	int sw_landing_type;
+-	uint8_t is_af_supported;
+-	union {
+-		struct msm_actuator_move_params_t move;
+-		struct msm_actuator_set_info_t set_info;
+-		struct msm_actuator_get_info_t get_info;
+-		struct msm_actuator_set_position_t setpos;
+-		enum af_camera_name cam_name;
+-	} cfg;
+-};
+-
+-enum msm_actuator_sw_landing_type {
+-	MSM_ACTUATOR_DEFAULT_SW_LANDING,
+-	MSM_ACTUATOR_MULTI_TASKING_SW_LANDING,
+-};
+-
+-enum msm_actuator_write_type {
+-	MSM_ACTUATOR_WRITE_HW_DAMP,
+-	MSM_ACTUATOR_WRITE_DAC,
+-	MSM_ACTUATOR_WRITE_DAC_SEQ,
+-};
+-
+-enum msm_actuator_init_focus_type{
+-  MSM_ACTUATOR_INIT_FOCUS_DELAY = 0xDD,
+-  MSM_ACTUATOR_INIT_FOCUS_READ_STATUS = 0xDC,  
+-};
+-
+-struct msm_actuator_reg_params_t {
+-	enum msm_actuator_write_type reg_write_type;
+-	uint32_t hw_mask;
+-	uint16_t reg_addr;
+-	uint16_t hw_shift;
+-	uint16_t data_shift;
+-};
+-
+-enum msm_camera_led_config_t {
+-	MSM_CAMERA_LED_OFF,
+-	MSM_CAMERA_LED_LOW,
+-	MSM_CAMERA_LED_HIGH,
+-	MSM_CAMERA_LED_INIT,
+-	MSM_CAMERA_LED_RELEASE,
+-	MSM_CAMERA_LED_PREFLASH,
+-};
+-
+-struct msm_camera_led_cfg_t {
+-	enum msm_camera_led_config_t cfgtype;
+-	uint32_t torch_current;
+-	uint32_t flash_current[MAX_LED_TRIGGERS];
+-};
+-
+-/* sensor init structures and enums */
+-enum msm_sensor_init_cfg_type_t {
+-	CFG_SINIT_PROBE,
+-	CFG_SINIT_PROBE_DONE,
+-	CFG_SINIT_PROBE_WAIT_DONE,
+-};
+-
+-struct sensor_init_cfg_data {
+-	enum msm_sensor_init_cfg_type_t cfgtype;
+-	union {
+-		void *setting;
+-	} cfg;
+-};
+-
+-struct ioctl_native_cmd {
+-        unsigned short mode;
+-        unsigned short address;
+-        unsigned short value_1;
+-        unsigned short value_2;
+-        unsigned short value_3;
+-};
+-
+-typedef struct
+-{
+-	unsigned short iso;
+-	unsigned short shutterspeed;
+-	unsigned short isFlashOn;
+-} exif_data_t;
+-
+-enum msm_cam_flicker_type {
+-	MSM_CAM_FLICKER_50HZ,
+-	MSM_CAM_FLICKER_60HZ,
+-};
+-
+-#define VIDIOC_MSM_SENSOR_CFG \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 1, struct sensorb_cfg_data)
+-
+-#define VIDIOC_MSM_SENSOR_RELEASE \
+-	_IO('V', BASE_VIDIOC_PRIVATE + 2)
+-
+-#define VIDIOC_MSM_SENSOR_GET_SUBDEV_ID \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 3, uint32_t)
+-
+-#define VIDIOC_MSM_CSIPHY_IO_CFG \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 4, struct csiphy_cfg_data)
+-
+-#define VIDIOC_MSM_CSID_IO_CFG \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 5, struct csid_cfg_data)
+-
+-#define VIDIOC_MSM_ACTUATOR_CFG \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 6, struct msm_actuator_cfg_data)
+-
+-#define VIDIOC_MSM_FLASH_LED_DATA_CFG \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 7, struct msm_camera_led_cfg_t)
+-
+-#define VIDIOC_MSM_EEPROM_CFG \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 8, struct msm_eeprom_cfg_data)
+-
+-#define VIDIOC_MSM_SENSOR_GET_AF_STATUS \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 9, uint32_t)
+-
+-#define VIDIOC_MSM_SENSOR_INIT_CFG \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 10, struct sensor_init_cfg_data)
+-
+-#define VIDIOC_MSM_SENSOR_NATIVE_CMD \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 11, struct ioctl_native_cmd)
+-	
+-#define MSM_V4L2_PIX_FMT_META v4l2_fourcc('M', 'E', 'T', 'A') /* META */
+-
+-#endif /* __LINUX_MSM_CAM_SENSOR_H */
++/*
++ * O On7 usa os cabeçalhos gerais do kernel: são eles que descrevem as
++ * bibliotecas de câmera do aparelho. Este arquivo só redireciona.
++ */
++#include <media/msm_cam_sensor.h>
+diff --git a/drivers/media/platform/msm/camera_v2_o7/include/media/msmb_camera.h b/drivers/media/platform/msm/camera_v2_o7/include/media/msmb_camera.h
+index 7f19a88a..9f2a49d3 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/include/media/msmb_camera.h
++++ b/drivers/media/platform/msm/camera_v2_o7/include/media/msmb_camera.h
+@@ -1,185 +1,5 @@
+-#ifndef __LINUX_MSMB_CAMERA_H
+-#define __LINUX_MSMB_CAMERA_H
+-
+-#include <linux/videodev2.h>
+-#include <linux/types.h>
+-#include <linux/ioctl.h>
+-
+-#define MSM_CAM_V4L2_IOCTL_NOTIFY \
+-	_IOW('V', BASE_VIDIOC_PRIVATE + 30, struct msm_v4l2_event_data)
+-
+-#define MSM_CAM_V4L2_IOCTL_NOTIFY_META \
+-	_IOW('V', BASE_VIDIOC_PRIVATE + 31, struct msm_v4l2_event_data)
+-
+-#define MSM_CAM_V4L2_IOCTL_CMD_ACK \
+-	_IOW('V', BASE_VIDIOC_PRIVATE + 32, struct msm_v4l2_event_data)
+-
+-#define MSM_CAM_V4L2_IOCTL_NOTIFY_ERROR \
+-	_IOW('V', BASE_VIDIOC_PRIVATE + 33, struct msm_v4l2_event_data)
+-
+-#define MSM_CAM_V4L2_IOCTL_NOTIFY_MODULE_STATUS \
+-	_IOW('V', BASE_VIDIOC_PRIVATE + 34, struct v4l2_event)
+-
+-#define QCAMERA_DEVICE_GROUP_ID	1
+-#define QCAMERA_VNODE_GROUP_ID	2
+-#define MSM_CAMERA_NAME			"msm_camera"
+-#define MSM_CONFIGURATION_NAME	"msm_config"
+-#define MSM_CAMERA_DUMMY_NAME	"msm_cam_dummy"
+-
+-#define MSM_CAMERA_SUBDEV_CSIPHY       0
+-#define MSM_CAMERA_SUBDEV_CSID         1
+-#define MSM_CAMERA_SUBDEV_ISPIF        2
+-#define MSM_CAMERA_SUBDEV_VFE          3
+-#define MSM_CAMERA_SUBDEV_AXI          4
+-#define MSM_CAMERA_SUBDEV_VPE          5
+-#define MSM_CAMERA_SUBDEV_SENSOR       6
+-#define MSM_CAMERA_SUBDEV_ACTUATOR     7
+-#define MSM_CAMERA_SUBDEV_EEPROM       8
+-#define MSM_CAMERA_SUBDEV_CPP          9
+-#define MSM_CAMERA_SUBDEV_CCI          10
+-#define MSM_CAMERA_SUBDEV_LED_FLASH    11
+-#define MSM_CAMERA_SUBDEV_STROBE_FLASH 12
+-#define MSM_CAMERA_SUBDEV_BUF_MNGR     13
+-#define MSM_CAMERA_SUBDEV_SENSOR_INIT  14
+-
+-#define MSM_MAX_CAMERA_SENSORS  5
+-
+-/* The below macro is defined to put an upper limit on maximum
+- * number of buffer requested per stream. In case of extremely
+- * large value for number of buffer due to data structure corruption
+- * we return error to avoid integer overflow. This value may be
+- * configured in future*/
+-#define MSM_CAMERA_MAX_STREAM_BUF 40
+-
+-/* featur base */
+-#define MSM_CAMERA_FEATURE_BASE     0x00010000
+-#define MSM_CAMERA_FEATURE_SHUTDOWN (MSM_CAMERA_FEATURE_BASE + 1)
+-
+-#define MSM_CAMERA_STATUS_BASE      0x00020000
+-#define MSM_CAMERA_STATUS_FAIL      (MSM_CAMERA_STATUS_BASE + 1)
+-#define MSM_CAMERA_STATUS_SUCCESS   (MSM_CAMERA_STATUS_BASE + 2)
+-
+-/* event type */
+-#define MSM_CAMERA_V4L2_EVENT_TYPE (V4L2_EVENT_PRIVATE_START + 0x00002000)
+-
+-/* event id */
+-#define MSM_CAMERA_EVENT_MIN    0
+-#define MSM_CAMERA_NEW_SESSION  (MSM_CAMERA_EVENT_MIN + 1)
+-#define MSM_CAMERA_DEL_SESSION  (MSM_CAMERA_EVENT_MIN + 2)
+-#define MSM_CAMERA_SET_PARM     (MSM_CAMERA_EVENT_MIN + 3)
+-#define MSM_CAMERA_GET_PARM     (MSM_CAMERA_EVENT_MIN + 4)
+-#define MSM_CAMERA_MAPPING_CFG  (MSM_CAMERA_EVENT_MIN + 5)
+-#define MSM_CAMERA_MAPPING_SES  (MSM_CAMERA_EVENT_MIN + 6)
+-#define MSM_CAMERA_MSM_NOTIFY   (MSM_CAMERA_EVENT_MIN + 7)
+-#define MSM_CAMERA_EVENT_MAX    (MSM_CAMERA_EVENT_MIN + 8)
+-
+-/* data.command */
+-#define MSM_CAMERA_PRIV_S_CROP		 (V4L2_CID_PRIVATE_BASE + 1)
+-#define MSM_CAMERA_PRIV_G_CROP		 (V4L2_CID_PRIVATE_BASE + 2)
+-#define MSM_CAMERA_PRIV_G_FMT			 (V4L2_CID_PRIVATE_BASE + 3)
+-#define MSM_CAMERA_PRIV_S_FMT			 (V4L2_CID_PRIVATE_BASE + 4)
+-#define MSM_CAMERA_PRIV_TRY_FMT		 (V4L2_CID_PRIVATE_BASE + 5)
+-#define MSM_CAMERA_PRIV_METADATA	 (V4L2_CID_PRIVATE_BASE + 6)
+-#define MSM_CAMERA_PRIV_QUERY_CAP  (V4L2_CID_PRIVATE_BASE + 7)
+-#define MSM_CAMERA_PRIV_STREAM_ON  (V4L2_CID_PRIVATE_BASE + 8)
+-#define MSM_CAMERA_PRIV_STREAM_OFF (V4L2_CID_PRIVATE_BASE + 9)
+-#define MSM_CAMERA_PRIV_NEW_STREAM (V4L2_CID_PRIVATE_BASE + 10)
+-#define MSM_CAMERA_PRIV_DEL_STREAM (V4L2_CID_PRIVATE_BASE + 11)
+-#define MSM_CAMERA_PRIV_SHUTDOWN   (V4L2_CID_PRIVATE_BASE + 12)
+-#define MSM_CAMERA_PRIV_STREAM_INFO_SYNC \
+-	(V4L2_CID_PRIVATE_BASE + 13)
+-
+-/* data.status - success */
+-#define MSM_CAMERA_CMD_SUCESS      0x00000001
+-#define MSM_CAMERA_BUF_MAP_SUCESS  0x00000002
+-
+-/* data.status - error */
+-#define MSM_CAMERA_ERR_EVT_BASE 0x00010000
+-#define MSM_CAMERA_ERR_CMD_FAIL (MSM_CAMERA_ERR_EVT_BASE + 1)
+-#define MSM_CAMERA_ERR_MAPPING  (MSM_CAMERA_ERR_EVT_BASE + 2)
+-
+-/* The msm_v4l2_event_data structure should match the
+- * v4l2_event.u.data field.
+- * should not exceed 16 elements */
+-struct msm_v4l2_event_data {
+-	/*word 0*/
+-	unsigned int command;
+-	/*word 1*/
+-	unsigned int status;
+-	/*word 2*/
+-	unsigned int session_id;
+-	/*word 3*/
+-	unsigned int stream_id;
+-	/*word 4*/
+-	unsigned int map_op;
+-	/*word 5*/
+-	unsigned int map_buf_idx;
+-	/*word 6*/
+-	unsigned int notify;
+-	/*word 7*/
+-	unsigned int arg_value;
+-	/*word 8*/
+-	unsigned int ret_value;
+-	/*word 9*/
+-	unsigned int v4l2_event_type;
+-	/*word 10*/
+-	unsigned int v4l2_event_id;
+-	/*word 11*/
+-	unsigned int nop5;
+-	/*word 12*/
+-	unsigned int nop6;
+-	/*word 13*/
+-	unsigned int nop7;
+-	/*word 14*/
+-	unsigned int nop8;
+-	/*word 15*/
+-	unsigned int nop9;
+-};
+-
+-/* map to v4l2_format.fmt.raw_data */
+-struct msm_v4l2_format_data {
+-	enum v4l2_buf_type type;
+-	unsigned int width;
+-	unsigned int height;
+-	unsigned int pixelformat; /* FOURCC */
+-	unsigned char num_planes;
+-	unsigned int plane_sizes[VIDEO_MAX_PLANES];
+-};
+-
+-/*  MSM Four-character-code (FOURCC) */
+-#define msm_v4l2_fourcc(a, b, c, d)\
+-	((__u32)(a) | ((__u32)(b) << 8) | ((__u32)(c) << 16) |\
+-	((__u32)(d) << 24))
+-
+-/* Composite stats */
+-#define MSM_V4L2_PIX_FMT_STATS_COMB v4l2_fourcc('S', 'T', 'C', 'M')
+-/* AEC stats */
+-#define MSM_V4L2_PIX_FMT_STATS_AE   v4l2_fourcc('S', 'T', 'A', 'E')
+-/* AF stats */
+-#define MSM_V4L2_PIX_FMT_STATS_AF   v4l2_fourcc('S', 'T', 'A', 'F')
+-/* AWB stats */
+-#define MSM_V4L2_PIX_FMT_STATS_AWB  v4l2_fourcc('S', 'T', 'W', 'B')
+-/* IHIST stats */
+-#define MSM_V4L2_PIX_FMT_STATS_IHST v4l2_fourcc('I', 'H', 'S', 'T')
+-/* Column count stats */
+-#define MSM_V4L2_PIX_FMT_STATS_CS   v4l2_fourcc('S', 'T', 'C', 'S')
+-/* Row count stats */
+-#define MSM_V4L2_PIX_FMT_STATS_RS   v4l2_fourcc('S', 'T', 'R', 'S')
+-/* Bayer Grid stats */
+-#define MSM_V4L2_PIX_FMT_STATS_BG   v4l2_fourcc('S', 'T', 'B', 'G')
+-/* Bayer focus stats */
+-#define MSM_V4L2_PIX_FMT_STATS_BF   v4l2_fourcc('S', 'T', 'B', 'F')
+-/* Bayer hist stats */
+-#define MSM_V4L2_PIX_FMT_STATS_BHST v4l2_fourcc('B', 'H', 'S', 'T')
+-
+-enum smmu_attach_mode {
+-	NON_SECURE_MODE,
+-	SECURE_MODE,
+-	MAX_PROTECTION_MODE,
+-};
+-
+-struct msm_camera_smmu_attach_type {
+-	enum smmu_attach_mode attach;
+-};
+-
+-#endif /* __LINUX_MSMB_CAMERA_H */
++/*
++ * O On7 usa os cabeçalhos gerais do kernel: são eles que descrevem as
++ * bibliotecas de câmera do aparelho. Este arquivo só redireciona.
++ */
++#include <media/msmb_camera.h>
+diff --git a/drivers/media/platform/msm/camera_v2_o7/include/soc/qcom/camera2.h b/drivers/media/platform/msm/camera_v2_o7/include/soc/qcom/camera2.h
+index 371fec8c..7004b84a 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/include/soc/qcom/camera2.h
++++ b/drivers/media/platform/msm/camera_v2_o7/include/soc/qcom/camera2.h
+@@ -1,164 +1,5 @@
+-/* Copyright (c) 2011-2014, The Linux Foundation. All rights reserved.
+- *
+- * This program is free software; you can redistribute it and/or modify
+- * it under the terms of the GNU General Public License version 2 and
+- * only version 2 as published by the Free Software Foundation.
+- *
+- * This program is distributed in the hope that it will be useful,
+- * but WITHOUT ANY WARRANTY; without even the implied warranty of
+- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- * GNU General Public License for more details.
+- *
++/*
++ * O On7 usa os cabeçalhos gerais do kernel: são eles que descrevem as
++ * bibliotecas de câmera do aparelho. Este arquivo só redireciona.
+  */
+-
+-#ifndef __CAMERA2_H__
+-#define __CAMERA2_H__
+-
+-#include "../../../include/media/msm_cam_sensor.h"
+-#include <mach/board.h>
+-
+-enum msm_camera_device_type_t {
+-	MSM_CAMERA_I2C_DEVICE,
+-	MSM_CAMERA_PLATFORM_DEVICE,
+-	MSM_CAMERA_SPI_DEVICE,
+-};
+-
+-enum msm_bus_perf_setting {
+-	S_INIT,
+-	S_PREVIEW,
+-	S_VIDEO,
+-	S_CAPTURE,
+-	S_ZSL,
+-	S_STEREO_VIDEO,
+-	S_STEREO_CAPTURE,
+-	S_DEFAULT,
+-	S_LIVESHOT,
+-	S_DUAL,
+-	S_EXIT
+-};
+-
+-struct msm_camera_slave_info {
+-	uint16_t sensor_slave_addr;
+-	uint16_t sensor_id_reg_addr;
+-	uint16_t sensor_id;
+-};
+-
+-struct msm_cam_clk_info {
+-	const char *clk_name;
+-	long clk_rate;
+-	uint32_t delay;
+-};
+-
+-struct msm_pinctrl_info {
+-	struct pinctrl *pinctrl;
+-	struct pinctrl_state *gpio_state_active;
+-	struct pinctrl_state *gpio_state_suspend;
+-	bool use_pinctrl;
+-};
+-
+-struct msm_cam_clk_setting {
+-	struct msm_cam_clk_info *clk_info;
+-	uint16_t num_clk_info;
+-	uint8_t enable;
+-};
+-
+-struct v4l2_subdev_info {
+-	enum v4l2_mbus_pixelcode code;
+-	enum v4l2_colorspace colorspace;
+-	uint16_t fmt;
+-	uint16_t order;
+-};
+-
+-struct msm_camera_power_ctrl_t {
+-	struct device *dev;
+-	struct msm_sensor_power_setting *power_setting;
+-	uint16_t power_setting_size;
+-	struct msm_sensor_power_setting *power_down_setting;
+-	uint16_t power_down_setting_size;
+-	struct msm_camera_gpio_conf *gpio_conf;
+-	struct camera_vreg_t *cam_vreg;
+-	int num_vreg;
+-	struct msm_camera_i2c_conf *i2c_conf;
+-	struct msm_cam_clk_info *clk_info;
+-	struct msm_pinctrl_info pinctrl_info;
+-	uint8_t cam_pinctrl_status;
+-	uint16_t clk_info_size;
+-};
+-
+-struct msm_camera_sensor_board_info {
+-	const char *sensor_name;
+-	const char *eeprom_name;
+-	const char *actuator_name;
+-	struct msm_camera_slave_info *slave_info;
+-	struct msm_camera_csi_lane_params *csi_lane_params;
+-	struct msm_camera_sensor_strobe_flash_data *strobe_flash_data;
+-	struct msm_actuator_info *actuator_info;
+-	struct msm_sensor_info_t *sensor_info;
+-	const char *misc_regulator;
+-	struct msm_camera_power_ctrl_t power_info;
+-	struct msm_camera_sensor_slave_info *cam_slave_info;
+-};
+-
+-enum msm_camera_i2c_cmd_type {
+-	MSM_CAMERA_I2C_CMD_WRITE,
+-	MSM_CAMERA_I2C_CMD_POLL,
+-};
+-
+-struct msm_camera_i2c_reg_conf {
+-	uint16_t reg_addr;
+-	uint16_t reg_data;
+-	enum msm_camera_i2c_data_type dt;
+-	enum msm_camera_i2c_cmd_type cmd_type;
+-	int16_t mask;
+-};
+-
+-struct msm_camera_i2c_conf_array {
+-	struct msm_camera_i2c_reg_conf *conf;
+-	uint16_t size;
+-	uint16_t delay;
+-	enum msm_camera_i2c_data_type data_type;
+-};
+-
+-struct eeprom_map_t {
+-	uint32_t valid_size;
+-	uint32_t addr;
+-	uint32_t addr_t;
+-	uint32_t data;
+-	uint32_t data_t;
+-	uint32_t delay;
+-};
+-
+-struct eeprom_slave_add_t {
+-	uint32_t addr;
+-};
+-
+-struct msm_eeprom_memory_map_t {
+-	struct eeprom_map_t page;
+-	struct eeprom_map_t pageen;
+-	struct eeprom_map_t poll;
+-	struct eeprom_map_t mem;
+-	struct eeprom_slave_add_t saddr;
+-};
+-
+-struct msm_eeprom_memory_block_t {
+-	struct msm_eeprom_memory_map_t *map;
+-	uint32_t num_map;	/* number of map blocks */
+-	uint8_t *mapdata;
+-	uint32_t num_data;	/* size of total mapdata */
+-};
+-
+-struct msm_eeprom_cmm_t {
+-	uint32_t cmm_support;
+-	uint32_t cmm_compression;
+-	uint32_t cmm_offset;
+-	uint32_t cmm_size;
+-};
+-
+-struct msm_eeprom_board_info {
+-	const char *eeprom_name;
+-	uint16_t i2c_slaveaddr;
+-	struct msm_camera_power_ctrl_t power_info;
+-	struct msm_eeprom_cmm_t cmm_data;
+-};
+-
+-#endif
++#include <soc/qcom/camera2.h>
+diff --git a/drivers/media/platform/msm/camera_v2_o7/isp/msm_buf_mgr.c b/drivers/media/platform/msm/camera_v2_o7/isp/msm_buf_mgr.c
+index 922614ba..1cfd5f09 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/isp/msm_buf_mgr.c
++++ b/drivers/media/platform/msm/camera_v2_o7/isp/msm_buf_mgr.c
+@@ -39,7 +39,7 @@
+ #ifdef CONFIG_MSM_ISP_DBG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ static struct msm_isp_bufq *msm_isp_get_bufq(
+@@ -145,7 +145,7 @@ static int msm_isp_prepare_v4l2_buf(struct msm_isp_buf_mgr *buf_mgr,
+ 		}
+ 		mapped_info->paddr += v4l2_buf->m.planes[i].data_offset;
+ 		CDBG("%s: plane: %d addr:%lu\n",
+-			__func__, i, mapped_info->paddr);
++			__func__, i, (unsigned long)mapped_info->paddr);
+ 
+ 		buf_pending = kzalloc(sizeof(struct buffer_cmd), GFP_ATOMIC);
+ 		if (!buf_pending) {
+diff --git a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp.c b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp.c
+index f2586f87..0725908c 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp.c
++++ b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp.c
+@@ -17,6 +17,7 @@
+ #include <linux/proc_fs.h>
+ #include <linux/debugfs.h>
+ #include <linux/videodev2.h>
++#include <linux/compat.h>
+ #include <linux/of_device.h>
+ #include <linux/qcom_iommu.h>
+ #include <media/v4l2-subdev.h>
+@@ -136,19 +137,61 @@ static int msm_isp_enable_debugfs(struct msm_isp_statistics *stats)
+ 		return -ENOMEM;
+ 	return 0;
+ }
++#ifdef CONFIG_COMPAT
++struct msm_isp_event_data32 {
++	struct compat_timeval timestamp;
++	struct compat_timeval mono_timestamp;
++	enum msm_vfe_input_src input_intf;
++	uint32_t frame_id;
++	union {
++		struct msm_isp_stats_event stats;
++		struct msm_isp_buf_event buf_done;
++	} u;
++	uint32_t is_skip_pproc;
++};
++
++/* o conteúdo do evento tem dois timeval: 64 bytes aqui, 48 nas bibliotecas */
++static void msm_isp_event_to32(struct v4l2_event *event)
++{
++	struct msm_isp_event_data d64;
++	struct msm_isp_event_data32 d32;
++
++	BUILD_BUG_ON(sizeof(d32) != 48);
++	BUILD_BUG_ON(sizeof(d64) > sizeof(event->u.data));
++	memcpy(&d64, event->u.data, sizeof(d64));
++	memset(&d32, 0, sizeof(d32));
++	d32.timestamp.tv_sec = d64.timestamp.tv_sec;
++	d32.timestamp.tv_usec = d64.timestamp.tv_usec;
++	d32.mono_timestamp.tv_sec = d64.mono_timestamp.tv_sec;
++	d32.mono_timestamp.tv_usec = d64.mono_timestamp.tv_usec;
++	d32.input_intf = d64.input_intf;
++	d32.frame_id = d64.frame_id;
++	memcpy(&d32.u, &d64.u, sizeof(d32.u));
++	d32.is_skip_pproc = d64.is_skip_pproc;
++	memset(event->u.data, 0, sizeof(event->u.data));
++	memcpy(event->u.data, &d32, sizeof(d32));
++}
++#endif
++
+ static long msm_isp_subdev_do_ioctl(
+ 	struct file *file, unsigned int cmd, void *arg)
+ {
+ 	struct video_device *vdev = video_devdata(file);
+ 	struct v4l2_subdev *sd = vdev_to_v4l2_subdev(vdev);
+ 	struct v4l2_fh *vfh = file->private_data;
++	long rc;
+ 
+ 	switch (cmd) {
+ 	case VIDIOC_DQEVENT:
+ 		if (!(sd->flags & V4L2_SUBDEV_FL_HAS_EVENTS))
+ 			return -ENOIOCTLCMD;
+ 
+-		return v4l2_event_dequeue(vfh, arg, file->f_flags & O_NONBLOCK);
++		rc = v4l2_event_dequeue(vfh, arg, file->f_flags & O_NONBLOCK);
++#ifdef CONFIG_COMPAT
++		if (!rc && is_compat_task())
++			msm_isp_event_to32(arg);
++#endif
++		return rc;
+ 	case VIDIOC_SUBSCRIBE_EVENT:
+ 		return v4l2_subdev_call(sd, core, subscribe_event, vfh, arg);
+ 
+@@ -168,7 +211,7 @@ static long msm_isp_subdev_fops_ioctl(struct file *file, unsigned int cmd,
+ 
+ static struct v4l2_file_operations msm_isp_v4l2_subdev_fops = {
+ #ifdef CONFIG_COMPAT
+-	.compat_ioctl = msm_isp_subdev_fops_ioctl,
++	.compat_ioctl32 = msm_camera_compat_ioctl32,
+ #endif
+ 	.unlocked_ioctl = msm_isp_subdev_fops_ioctl
+ };
+diff --git a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp40.c b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp40.c
+index 418152f3..05ab6ccc 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp40.c
++++ b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp40.c
+@@ -27,7 +27,7 @@
+ #ifdef CONFIG_MSM_ISP_DBG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ #define VFE40_BURST_LEN 1
+diff --git a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp44.c b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp44.c
+index a8d8085d..b1e5b977 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp44.c
++++ b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp44.c
+@@ -27,7 +27,7 @@
+ #ifdef CONFIG_MSM_ISP_DBG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ #define STATS_IDX_BF_SCALE  0
+diff --git a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_axi_util.c b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_axi_util.c
+index 7d0826fe..51c8f017 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_axi_util.c
++++ b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_axi_util.c
+@@ -1220,7 +1220,7 @@ void msm_camera_io_dump_2(void __iomem *addr, int size)
+ 	p_str = line_str;
+ 	for (i = 0; i < size/4; i++) {
+ 		if (i % 4 == 0) {
+-			snprintf(p_str, 12, "%08x: ", (u32) p);
++			snprintf(p_str, 12, "%08x: ", (u32)(unsigned long) p);
+ 			p_str += 10;
+ 		}
+ 		data = readl_relaxed(p++);
+diff --git a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_util.c b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_util.c
+index 025ef51a..5b05cf64 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_util.c
++++ b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_util.c
+@@ -130,18 +130,6 @@ static void msm_isp_print_fourcc_error(const char *origin,
+ 	return;
+ }
+ 
+-#ifdef CONFIG_COMPAT
+-struct msm_vfe_cfg_cmd2_32 {
+-	uint16_t num_cfg;
+-	uint16_t cmd_len;
+-	compat_caddr_t cfg_data;
+-	compat_caddr_t cfg_cmd;
+-};
+-
+-#define VIDIOC_MSM_VFE_REG_CFG_COMPAT \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE, struct msm_vfe_cfg_cmd2_32)
+-#endif /* CONFIG_COMPAT */
+-
+ int msm_isp_init_bandwidth_mgr(enum msm_isp_hw_client client)
+ {
+ 	int rc = 0;
+@@ -312,7 +300,7 @@ int msm_isp_get_clk_info(struct vfe_device *vfe_dev,
+ 		return rc;
+ 	}
+ 	for (i = 0; i < count; i++) {
+-		vfe_clk_info[i].clk_rate = (rates[i] == 0) ? -1 : rates[i];
++		vfe_clk_info[i].clk_rate = (rates[i] == 0) ? (long)-1 : rates[i];
+ 		ISP_DBG("clk_rate[%d] = %ld\n", i, vfe_clk_info[i].clk_rate);
+ 	}
+ 	vfe_dev->num_clk = count;
+@@ -590,52 +578,11 @@ static long msm_isp_ioctl_unlocked(struct v4l2_subdev *sd,
+ 	return rc;
+ }
+ 
+-#ifdef CONFIG_COMPAT
+-static long msm_isp_ioctl_compat(struct v4l2_subdev *sd,
+-	unsigned int cmd, void *arg)
+-{
+-	long rc = 0;
+-	void __user *up;
+-	if (is_compat_task()) {
+-		up = compat_ptr((unsigned long)arg);
+-		arg = up;
+-	}
+-
+-	switch (cmd) {
+-	case VIDIOC_MSM_VFE_REG_CFG_COMPAT: {
+-		struct vfe_device *vfe_dev = v4l2_get_subdevdata(sd);
+-		struct msm_vfe_cfg_cmd2 proc_cmd;
+-		struct msm_vfe_cfg_cmd2_32 *proc_cmd_ptr32;
+-		mutex_lock(&vfe_dev->realtime_mutex);
+-		proc_cmd_ptr32 = (struct msm_vfe_cfg_cmd2_32 *)
+-						compat_ptr((unsigned long)arg);
+-		proc_cmd.num_cfg = proc_cmd_ptr32->num_cfg;
+-		proc_cmd.cmd_len = proc_cmd_ptr32->cmd_len;
+-		proc_cmd.cfg_data = compat_ptr(proc_cmd_ptr32->cfg_data);
+-		proc_cmd.cfg_cmd = compat_ptr(proc_cmd_ptr32->cfg_cmd);
+-		rc = msm_isp_proc_cmd(vfe_dev, &proc_cmd);
+-		mutex_unlock(&vfe_dev->realtime_mutex);
+-		break;
+-	}
+-	default:
+-		return msm_isp_ioctl_unlocked(sd, cmd, arg);
+-	}
+-
+-	return rc;
+-}
+-
+-long msm_isp_ioctl(struct v4l2_subdev *sd,
+-	unsigned int cmd, void *arg)
+-{
+-	return msm_isp_ioctl_compat(sd, cmd, arg);
+-}
+-#else /* CONFIG_COMPAT */
+ long msm_isp_ioctl(struct v4l2_subdev *sd,
+ 	unsigned int cmd, void *arg)
+ {
+ 	return msm_isp_ioctl_unlocked(sd, cmd, arg);
+ }
+-#endif /* CONFIG_COMPAT */
+ 
+ static int msm_isp_send_hw_cmd(struct vfe_device *vfe_dev,
+ 	struct msm_vfe_reg_cfg_cmd *reg_cfg_cmd,
+@@ -896,26 +843,28 @@ static int msm_isp_send_hw_cmd(struct vfe_device *vfe_dev,
+ 	}
+ 	case GET_MAX_CLK_RATE: {
+ 		int rc = 0;
++		unsigned long rate = 0;
+ 
+-		if (cmd_len < sizeof(unsigned long)) {
++		/* as bibliotecas de 32 bits reservam só 4 bytes */
++		if (cmd_len < sizeof(uint32_t)) {
+ 			pr_err("%s:%d failed: invalid cmd len %u exp %zu\n",
+ 				__func__, __LINE__, cmd_len,
+-				sizeof(unsigned long));
++				sizeof(uint32_t));
+ 			return -EINVAL;
+ 		}
+-		rc = msm_isp_get_max_clk_rate(vfe_dev,
+-			(unsigned long *)cfg_data);
++		rc = msm_isp_get_max_clk_rate(vfe_dev, &rate);
+ 		if (rc < 0) {
+ 			pr_err("%s:%d failed: rc %d\n", __func__, __LINE__, rc);
+ 			return -EINVAL;
+ 		}
++		*cfg_data = (uint32_t)rate;
+ 		break;
+ 	}
+ 	case GET_ISP_ID: {
+ 		uint32_t *isp_id = NULL;
+ 
+ 		if (cmd_len < sizeof(uint32_t)) {
+-			pr_err("%s:%d failed: invalid cmd len %u exp %u\n",
++			pr_err("%s:%d failed: invalid cmd len %u exp %zu\n",
+ 				__func__, __LINE__, cmd_len,
+ 				sizeof(uint32_t));
+ 			return -EINVAL;
+diff --git a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_util.h b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_util.h
+index 57b23a20..bc44d24d 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_util.h
++++ b/drivers/media/platform/msm/camera_v2_o7/isp/msm_isp_util.h
+@@ -20,7 +20,7 @@
+ #ifdef CONFIG_MSM_ISP_DBG
+ #define ISP_DBG(fmt, args...) printk(fmt, ##args)
+ #else
+-#define ISP_DBG(fmt, args...) pr_debug(fmt, ##args)
++#define ISP_DBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ #define ALT_VECTOR_IDX(x) {x = 3 - x; }
+diff --git a/drivers/media/platform/msm/camera_v2_o7/ispif/msm_ispif.c b/drivers/media/platform/msm/camera_v2_o7/ispif/msm_ispif.c
+index cdae3497..8b0b14c5 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/ispif/msm_ispif.c
++++ b/drivers/media/platform/msm/camera_v2_o7/ispif/msm_ispif.c
+@@ -45,9 +45,9 @@
+ 
+ #undef CDBG
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+-#define CDBG(fmt, args...) pr_debug(fmt, ##args)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ static void msm_ispif_io_dump_reg(struct ispif_device *ispif)
+@@ -249,7 +249,7 @@ int msm_ispif_get_ahb_clk_info(struct ispif_device *ispif_dev,
+ 	}
+ 	for (i = 0; i < count; i++) {
+ 		ispif_8974_ahb_clk_info[i].clk_rate =
+-			 (rates[i] == 0) ? -1 : rates[i];
++			 (rates[i] == 0) ? (long)-1 : rates[i];
+ 		CDBG("clk_rate[%d] = %ld\n", i,
+ 			 ispif_8974_ahb_clk_info[i].clk_rate);
+ 	}
+@@ -1152,13 +1152,6 @@ static struct v4l2_file_operations msm_ispif_v4l2_subdev_fops;
+ static long msm_ispif_subdev_ioctl(struct v4l2_subdev *sd,
+ 	unsigned int cmd, void *arg)
+ {
+-#ifdef CONFIG_COMPAT
+-	void __user *up;
+-	if (is_compat_task()) {
+-		up = (void __user *)compat_ptr((unsigned long)arg);
+-		arg = up;
+-	}
+-#endif
+ 
+ 	switch (cmd) {
+ 	case VIDIOC_MSM_ISPIF_CFG:
+@@ -1322,7 +1315,7 @@ static int ispif_probe(struct platform_device *pdev)
+ 	msm_ispif_v4l2_subdev_fops.release = v4l2_subdev_fops.release;
+ 	msm_ispif_v4l2_subdev_fops.poll = v4l2_subdev_fops.poll;
+ #ifdef CONFIG_COMPAT
+-	msm_ispif_v4l2_subdev_fops.compat_ioctl32 = msm_ispif_subdev_fops_ioctl;
++	msm_ispif_v4l2_subdev_fops.compat_ioctl32 = msm_camera_compat_ioctl32;
+ #endif
+ 
+ 	ispif->pdev = pdev;
+diff --git a/drivers/media/platform/msm/camera_v2_o7/jpeg_10/msm_jpeg_platform.c b/drivers/media/platform/msm/camera_v2_o7/jpeg_10/msm_jpeg_platform.c
+index 1243d8b4..8d8d9133 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/jpeg_10/msm_jpeg_platform.c
++++ b/drivers/media/platform/msm/camera_v2_o7/jpeg_10/msm_jpeg_platform.c
+@@ -75,7 +75,7 @@ static int msm_jpeg_get_clk_info(struct msm_jpeg_device *jpeg_dev,
+ 	}
+ 	for (i = 0; i < count; i++) {
+ 		jpeg_8x_clk_info[i].clk_rate =
+-			(rates[i] == 0) ? -1 : rates[i];
++			(rates[i] == 0) ? (long)-1 : rates[i];
+ 		JPEG_DBG("clk_rate[%d] = %ld\n",
+ 			i, jpeg_8x_clk_info[i].clk_rate);
+ 	}
+diff --git a/drivers/media/platform/msm/camera_v2_o7/jpeg_10/msm_jpeg_sync.c b/drivers/media/platform/msm/camera_v2_o7/jpeg_10/msm_jpeg_sync.c
+index 3939cde8..9f19c11c 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/jpeg_10/msm_jpeg_sync.c
++++ b/drivers/media/platform/msm/camera_v2_o7/jpeg_10/msm_jpeg_sync.c
+@@ -30,51 +30,32 @@
+ #define UINT32_MAX (0xFFFFFFFFU)
+ 
+ #ifdef CONFIG_COMPAT
+-#define MSM_JPEG_IOCTL_RESET32 \
+-	_IOW(MSM_JPEG_IOCTL_MAGIC, 2, struct msm_jpeg_ctrl_cmd32)
+-
+-#define MSM_JPEG_IOCTL_INPUT_BUF_ENQUEUE32 \
+-	_IOW(MSM_JPEG_IOCTL_MAGIC, 5, struct msm_jpeg_buf32)
+-
+-#define MSM_JPEG_IOCTL_INPUT_GET32 \
+-	_IOW(MSM_JPEG_IOCTL_MAGIC, 6, struct msm_jpeg_buf32)
+-
+-#define MSM_JPEG_IOCTL_OUTPUT_BUF_ENQUEUE32 \
+-	_IOW(MSM_JPEG_IOCTL_MAGIC, 8, struct msm_jpeg_buf32)
+-
+-#define MSM_JPEG_IOCTL_OUTPUT_GET32 \
+-	_IOW(MSM_JPEG_IOCTL_MAGIC, 9, struct msm_jpeg_buf32)
+-
+-#define MSM_JPEG_IOCTL_EVT_GET32 \
+-	_IOW(MSM_JPEG_IOCTL_MAGIC, 11, struct msm_jpeg_ctrl_cmd32)
+-
+-#define MSM_JPEG_IOCTL_TEST_DUMP_REGION32 \
+-	_IOW(MSM_JPEG_IOCTL_MAGIC, 15, compat_ulong_t)
+-
++/* formatos usados pela libjpegehw.so de 32 bits */
+ struct msm_jpeg_ctrl_cmd32 {
+ 	uint32_t type;
+ 	uint32_t len;
+ 	compat_uptr_t value;
+ };
++
+ struct msm_jpeg_buf32 {
+ 	uint32_t type;
+ 	int fd;
+-
+ 	compat_uptr_t vaddr;
++	uint32_t tail[9];	/* y_off ... pln2_len, iguais nos dois lados */
++};
+ 
+-	uint32_t y_off;
+-	uint32_t y_len;
+-	uint32_t framedone_len;
+-
+-	uint32_t cbcr_off;
+-	uint32_t cbcr_len;
++struct msm_jpeg_hw_cmd32 {
++	uint32_t type_n_offset;
++	uint32_t mask;
++	uint32_t data;
++};
+ 
+-	uint32_t num_of_mcu_rows;
+-	uint32_t offset;
+-	uint32_t pln2_off;
+-	uint32_t pln2_len;
++struct msm_jpeg_hw_cmds32 {
++	uint32_t m;
++	struct msm_jpeg_hw_cmd32 hw_cmd[1];
+ };
+ 
++#define MSM_JPEG_MAX_CMDS32 2048
+ #endif
+ 
+ 
+@@ -891,228 +872,199 @@ int msm_jpeg_ioctl_set_clk_rate(struct msm_jpeg_device *pgmn_dev,
+ 	return 0;
+ }
+ #ifdef CONFIG_COMPAT
+-int msm_jpeg_get_compat_ctrl_cmd(struct msm_jpeg_ctrl_cmd *ctrl_cmd,
+-	void __user  *arg)
++/*
++ * Os comandos de 32 bits são convertidos numa cópia de 64 bits na pilha do
++ * próprio programa, e então seguem pelo caminho normal: todas as funções
++ * acima leem e gravam no espaço do usuário.
++ */
++static void __user *msm_jpeg_scratch(size_t len)
+ {
+-	struct msm_jpeg_ctrl_cmd32 ctrl_cmd32;
+-	unsigned long temp;
+-	if (copy_from_user(&ctrl_cmd32, arg,
+-		sizeof(struct msm_jpeg_ctrl_cmd32))) {
+-		JPEG_PR_ERR("%s:%d] failed\n", __func__, __LINE__);
+-		return -EFAULT;
+-	}
+-	ctrl_cmd->type = ctrl_cmd32.type;
+-	ctrl_cmd->len = ctrl_cmd32.len;
+-	temp = (unsigned long) ctrl_cmd32.value;
+-	ctrl_cmd->value = (void *) temp;
+-
+-	return 0;
++	return compat_alloc_user_space(ALIGN(len, 16));
+ }
+-int msm_jpeg_put_compat_ctrl_cmd(struct msm_jpeg_ctrl_cmd *ctrl_cmd,
+-	void __user  *arg)
+-{
+-	struct msm_jpeg_ctrl_cmd32 ctrl_cmd32;
+-	unsigned long temp;
+ 
+-	ctrl_cmd32.type   = ctrl_cmd->type;
+-	ctrl_cmd32.len    = ctrl_cmd->len;
+-	temp = (unsigned long) ctrl_cmd->value;
+-	ctrl_cmd32.value  = (compat_uptr_t) temp;
++static long msm_jpeg_ctrl_cmd32(struct msm_jpeg_device *pgmn_dev,
++	unsigned int cmd, struct msm_jpeg_ctrl_cmd32 __user *u32)
++{
++	struct msm_jpeg_ctrl_cmd __user *u64 = msm_jpeg_scratch(sizeof(*u64));
++	struct msm_jpeg_ctrl_cmd32 k32;
++	struct msm_jpeg_ctrl_cmd k64;
++	long rc;
+ 
+-	if (copy_from_user(arg, &ctrl_cmd32,
+-		sizeof(struct msm_jpeg_ctrl_cmd32))) {
+-		JPEG_PR_ERR("%s:%d] failed\n", __func__, __LINE__);
++	BUILD_BUG_ON(sizeof(k32) != 12);
++	if (!u64 || copy_from_user(&k32, u32, sizeof(k32)))
++		return -EFAULT;
++	memset(&k64, 0, sizeof(k64));
++	k64.type = k32.type;
++	k64.len = k32.len;
++	k64.value = compat_ptr(k32.value);
++	if (copy_to_user(u64, &k64, sizeof(k64)))
+ 		return -EFAULT;
+-	}
+ 
+-	return 0;
++	rc = __msm_jpeg_ioctl(pgmn_dev, cmd, (unsigned long)u64);
++	if (rc < 0)
++		return rc;
++
++	if (copy_from_user(&k64, u64, sizeof(k64)))
++		return -EFAULT;
++	k32.type = k64.type;
++	k32.len = k64.len;
++	k32.value = ptr_to_compat((void __user *)k64.value);
++	return copy_to_user(u32, &k32, sizeof(k32)) ? -EFAULT : rc;
+ }
+ 
+-int msm_jpeg_get_jpeg_buf(struct msm_jpeg_buf *jpeg_buf,
+-	void __user  *arg)
++static long msm_jpeg_buf_cmd32(struct msm_jpeg_device *pgmn_dev,
++	unsigned int cmd, struct msm_jpeg_buf32 __user *u32)
+ {
+-	struct msm_jpeg_buf32 jpeg_buf32;
+-	unsigned long temp;
+-	if (copy_from_user(&jpeg_buf32, arg, sizeof(struct msm_jpeg_buf32))) {
+-		JPEG_PR_ERR("%s:%d] failed\n", __func__, __LINE__);
++	struct msm_jpeg_buf __user *u64 = msm_jpeg_scratch(sizeof(*u64));
++	struct msm_jpeg_buf32 k32;
++	struct msm_jpeg_buf k64;
++	long rc;
++
++	BUILD_BUG_ON(sizeof(k32) != 48);
++	BUILD_BUG_ON(offsetof(struct msm_jpeg_buf, pln2_len) + 4 -
++		offsetof(struct msm_jpeg_buf, y_off) != sizeof(k32.tail));
++	if (!u64 || copy_from_user(&k32, u32, sizeof(k32)))
++		return -EFAULT;
++	memset(&k64, 0, sizeof(k64));
++	k64.type = k32.type;
++	k64.fd = k32.fd;
++	k64.vaddr = compat_ptr(k32.vaddr);
++	memcpy(&k64.y_off, k32.tail, sizeof(k32.tail));
++	if (copy_to_user(u64, &k64, sizeof(k64)))
+ 		return -EFAULT;
+-	}
+-	jpeg_buf->type            = jpeg_buf32.type;
+-	jpeg_buf->fd              = jpeg_buf32.fd;
+-	temp = (unsigned long) jpeg_buf32.vaddr;
+-	jpeg_buf->vaddr           = (void *) temp;
+-	jpeg_buf->y_off           = jpeg_buf32.y_off;
+-	jpeg_buf->y_len           = jpeg_buf32.y_len;
+-	jpeg_buf->framedone_len   = jpeg_buf32.framedone_len;
+-	jpeg_buf->cbcr_off        = jpeg_buf32.cbcr_off;
+-	jpeg_buf->cbcr_len        = jpeg_buf32.cbcr_len;
+-	jpeg_buf->num_of_mcu_rows = jpeg_buf32.num_of_mcu_rows;
+-	jpeg_buf->offset          = jpeg_buf32.offset;
+-	jpeg_buf->pln2_off        = jpeg_buf32.pln2_off;
+-	jpeg_buf->pln2_len        = jpeg_buf32.pln2_len;
+ 
+-	return 0;
++	rc = __msm_jpeg_ioctl(pgmn_dev, cmd, (unsigned long)u64);
++	if (rc < 0)
++		return rc;
++
++	if (copy_from_user(&k64, u64, sizeof(k64)))
++		return -EFAULT;
++	k32.type = k64.type;
++	k32.fd = k64.fd;
++	k32.vaddr = ptr_to_compat((void __user *)k64.vaddr);
++	memcpy(k32.tail, &k64.y_off, sizeof(k32.tail));
++	return copy_to_user(u32, &k32, sizeof(k32)) ? -EFAULT : rc;
+ }
+-int msm_jpeg_put_jpeg_buf(struct msm_jpeg_buf *jpeg_buf,
+-	void __user  *arg)
++
++/* "data" fica no começo da união nos dois lados; pdata nunca é usado */
++static int msm_jpeg_hw_cmd_to64(struct msm_jpeg_hw_cmd __user *u64,
++	struct msm_jpeg_hw_cmd32 __user *u32)
+ {
+-	struct msm_jpeg_buf32 jpeg_buf32;
+-	unsigned long temp;
+-
+-	jpeg_buf32.type            = jpeg_buf->type;
+-	jpeg_buf32.fd              = jpeg_buf->fd;
+-	temp = (unsigned long) jpeg_buf->vaddr;
+-	jpeg_buf32.vaddr           = (compat_uptr_t) temp;
+-	jpeg_buf32.y_off           = jpeg_buf->y_off;
+-	jpeg_buf32.y_len           = jpeg_buf->y_len;
+-	jpeg_buf32.framedone_len   = jpeg_buf->framedone_len;
+-	jpeg_buf32.cbcr_off        = jpeg_buf->cbcr_off;
+-	jpeg_buf32.cbcr_len        = jpeg_buf->cbcr_len;
+-	jpeg_buf32.num_of_mcu_rows = jpeg_buf->num_of_mcu_rows;
+-	jpeg_buf32.offset          = jpeg_buf->offset;
+-	jpeg_buf32.pln2_off        = jpeg_buf->pln2_off;
+-	jpeg_buf32.pln2_len        = jpeg_buf->pln2_len;
+-
+-	if (copy_to_user(arg, &jpeg_buf32, sizeof(struct msm_jpeg_buf32))) {
+-		JPEG_PR_ERR("%s:%d] failed\n", __func__, __LINE__);
++	struct msm_jpeg_hw_cmd32 k32;
++
++	BUILD_BUG_ON(sizeof(k32) != 12);
++	BUILD_BUG_ON(sizeof(struct msm_jpeg_hw_cmd) != 16);
++	BUILD_BUG_ON(offsetof(struct msm_jpeg_hw_cmd, data) !=
++		offsetof(struct msm_jpeg_hw_cmd32, data));
++	if (copy_from_user(&k32, u32, sizeof(k32)) ||
++		clear_user(u64, sizeof(*u64)) ||
++		copy_to_user(u64, &k32, sizeof(k32)))
+ 		return -EFAULT;
+-	}
+ 	return 0;
+ }
+ 
+-long __msm_jpeg_compat_ioctl(struct msm_jpeg_device *pgmn_dev,
+-	unsigned int cmd, unsigned long arg)
++static long msm_jpeg_hw_cmd32(struct msm_jpeg_device *pgmn_dev,
++	unsigned int cmd, struct msm_jpeg_hw_cmd32 __user *u32)
+ {
+-	int rc = 0;
+-	struct msm_jpeg_ctrl_cmd ctrl_cmd;
+-	struct msm_jpeg_buf jpeg_buf;
+-	switch (cmd) {
+-	case MSM_JPEG_IOCTL_GET_HW_VERSION:
+-		JPEG_DBG("%s:%d] VERSION 1\n", __func__, __LINE__);
+-		rc = msm_jpeg_ioctl_hw_cmd(pgmn_dev, (void __user *) arg);
+-		break;
++	struct msm_jpeg_hw_cmd __user *u64 = msm_jpeg_scratch(sizeof(*u64));
++	long rc;
+ 
+-	case MSM_JPEG_IOCTL_RESET:
+-		rc = msm_jpeg_ioctl_reset(pgmn_dev, (void __user *) arg);
+-		break;
+-
+-	case MSM_JPEG_IOCTL_RESET32:
+-		rc = msm_jpeg_get_compat_ctrl_cmd(&ctrl_cmd,
+-			(void __user *) arg);
+-		if (rc < 0)
+-			break;
+-		rc = msm_jpeg_ioctl_reset(pgmn_dev, (void __user *) &ctrl_cmd);
+-		break;
+-
+-	case MSM_JPEG_IOCTL_STOP:
+-		rc = msm_jpeg_ioctl_hw_cmds(pgmn_dev, (void __user *) arg);
+-		pgmn_dev->state = MSM_JPEG_STOPPED;
+-		break;
+-
+-	case MSM_JPEG_IOCTL_START:
+-		rc = msm_jpeg_start(pgmn_dev, (void __user *) arg);
+-		break;
+-
+-	case MSM_JPEG_IOCTL_INPUT_BUF_ENQUEUE:
+-		rc = msm_jpeg_input_buf_enqueue(pgmn_dev,
+-			(void __user *) arg);
+-		break;
+-
+-	case MSM_JPEG_IOCTL_INPUT_BUF_ENQUEUE32:
+-		rc = msm_jpeg_get_jpeg_buf(&jpeg_buf, (void __user *) arg);
+-		if (rc < 0)
+-			break;
+-		rc = msm_jpeg_input_buf_enqueue(pgmn_dev,
+-			(void __user *) &jpeg_buf);
+-		break;
++	if (!u64 || msm_jpeg_hw_cmd_to64(u64, u32))
++		return -EFAULT;
++	rc = __msm_jpeg_ioctl(pgmn_dev, cmd, (unsigned long)u64);
++	if (rc >= 0 && copy_in_user(u32, u64, sizeof(*u32)))
++		return -EFAULT;
++	return rc;
++}
+ 
+-	case MSM_JPEG_IOCTL_INPUT_GET:
+-		rc = msm_jpeg_input_get(pgmn_dev, (void __user *) arg);
+-		break;
++static long msm_jpeg_hw_cmds32(struct msm_jpeg_device *pgmn_dev,
++	unsigned int cmd, struct msm_jpeg_hw_cmds32 __user *u32)
++{
++	struct msm_jpeg_hw_cmds __user *u64;
++	uint32_t i, m;
++	long rc;
+ 
+-	case MSM_JPEG_IOCTL_INPUT_GET32:
+-		rc = msm_jpeg_input_get(pgmn_dev, (void __user *) &jpeg_buf);
+-		if (rc < 0)
+-			break;
+-		rc = msm_jpeg_put_jpeg_buf(&jpeg_buf, (void __user *) arg);
++	BUILD_BUG_ON(sizeof(struct msm_jpeg_hw_cmds32) != 16);
++	BUILD_BUG_ON(sizeof(struct msm_jpeg_hw_cmds) != 24);
++	if (get_user(m, &u32->m))
++		return -EFAULT;
++	if (m == 0 || m > MSM_JPEG_MAX_CMDS32) {
++		JPEG_PR_ERR("%s:%d] m_cmds out of range\n", __func__, __LINE__);
++		return -EFAULT;
++	}
+ 
+-		break;
++	u64 = msm_jpeg_scratch(offsetof(struct msm_jpeg_hw_cmds, hw_cmd) +
++		m * sizeof(struct msm_jpeg_hw_cmd));
++	if (!u64 || put_user(m, &u64->m))
++		return -EFAULT;
++	for (i = 0; i < m; i++)
++		if (msm_jpeg_hw_cmd_to64(&u64->hw_cmd[i], &u32->hw_cmd[i]))
++			return -EFAULT;
+ 
+-	case MSM_JPEG_IOCTL_INPUT_GET_UNBLOCK:
+-		rc = msm_jpeg_input_get_unblock(pgmn_dev);
+-		break;
++	rc = __msm_jpeg_ioctl(pgmn_dev, cmd, (unsigned long)u64);
++	if (rc < 0)
++		return rc;
++	for (i = 0; i < m; i++)
++		if (copy_in_user(&u32->hw_cmd[i], &u64->hw_cmd[i],
++			sizeof(u32->hw_cmd[i])))
++			return -EFAULT;
++	return rc;
++}
+ 
+-	case MSM_JPEG_IOCTL_OUTPUT_BUF_ENQUEUE:
+-		rc = msm_jpeg_output_buf_enqueue(pgmn_dev,
+-			(void __user *) arg);
+-		break;
++long __msm_jpeg_compat_ioctl(struct msm_jpeg_device *pgmn_dev,
++	unsigned int cmd, unsigned long arg)
++{
++	void __user *up = compat_ptr(arg);
+ 
+-	case MSM_JPEG_IOCTL_OUTPUT_BUF_ENQUEUE32:
+-		rc = msm_jpeg_get_jpeg_buf(&jpeg_buf, (void __user *) arg);
+-		if (rc < 0)
+-			break;
+-		rc = msm_jpeg_output_buf_enqueue(pgmn_dev,
+-			(void __user *) &jpeg_buf);
+-		break;
++	switch (cmd) {
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 1, struct msm_jpeg_hw_cmd32):
++		return msm_jpeg_hw_cmd32(pgmn_dev,
++			MSM_JPEG_IOCTL_GET_HW_VERSION, up);
+ 
+-	case MSM_JPEG_IOCTL_OUTPUT_GET:
+-		rc = msm_jpeg_output_get(pgmn_dev, (void __user *) arg);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 13, struct msm_jpeg_hw_cmd32):
++		return msm_jpeg_hw_cmd32(pgmn_dev, MSM_JPEG_IOCTL_HW_CMD, up);
+ 
+-	case MSM_JPEG_IOCTL_OUTPUT_GET32:
+-		rc = msm_jpeg_output_get(pgmn_dev, (void __user *) &jpeg_buf);
+-		if (rc < 0)
+-			break;
+-		rc = msm_jpeg_put_jpeg_buf(&jpeg_buf, (void __user *) arg);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 2, struct msm_jpeg_ctrl_cmd32):
++		return msm_jpeg_ctrl_cmd32(pgmn_dev, MSM_JPEG_IOCTL_RESET, up);
+ 
+-	case MSM_JPEG_IOCTL_OUTPUT_GET_UNBLOCK:
+-		rc = msm_jpeg_output_get_unblock(pgmn_dev);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 11, struct msm_jpeg_ctrl_cmd32):
++		return msm_jpeg_ctrl_cmd32(pgmn_dev, MSM_JPEG_IOCTL_EVT_GET,
++			up);
+ 
+-	case MSM_JPEG_IOCTL_EVT_GET:
+-		rc = msm_jpeg_evt_get(pgmn_dev, (void __user *) arg);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 3, struct msm_jpeg_hw_cmds32):
++		return msm_jpeg_hw_cmds32(pgmn_dev, MSM_JPEG_IOCTL_STOP, up);
+ 
+-	case MSM_JPEG_IOCTL_EVT_GET32:
+-		rc = msm_jpeg_evt_get(pgmn_dev, (void __user *) &ctrl_cmd);
+-		if (rc < 0)
+-			break;
+-		msm_jpeg_put_compat_ctrl_cmd(&ctrl_cmd, (void __user *) arg);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 4, struct msm_jpeg_hw_cmds32):
++		return msm_jpeg_hw_cmds32(pgmn_dev, MSM_JPEG_IOCTL_START, up);
+ 
+-	case MSM_JPEG_IOCTL_EVT_GET_UNBLOCK:
+-		rc = msm_jpeg_evt_get_unblock(pgmn_dev);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 14, struct msm_jpeg_hw_cmds32):
++		return msm_jpeg_hw_cmds32(pgmn_dev, MSM_JPEG_IOCTL_HW_CMDS,
++			up);
+ 
+-	case MSM_JPEG_IOCTL_HW_CMD:
+-		rc = msm_jpeg_ioctl_hw_cmd(pgmn_dev, (void __user *) arg);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 5, struct msm_jpeg_buf32):
++		return msm_jpeg_buf_cmd32(pgmn_dev,
++			MSM_JPEG_IOCTL_INPUT_BUF_ENQUEUE, up);
+ 
+-	case MSM_JPEG_IOCTL_HW_CMDS:
+-		rc = msm_jpeg_ioctl_hw_cmds(pgmn_dev, (void __user *) arg);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 6, struct msm_jpeg_buf32):
++		return msm_jpeg_buf_cmd32(pgmn_dev, MSM_JPEG_IOCTL_INPUT_GET,
++			up);
+ 
+-	case MSM_JPEG_IOCTL_TEST_DUMP_REGION:
+-		rc = msm_jpeg_ioctl_test_dump_region(pgmn_dev, arg);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 8, struct msm_jpeg_buf32):
++		return msm_jpeg_buf_cmd32(pgmn_dev,
++			MSM_JPEG_IOCTL_OUTPUT_BUF_ENQUEUE, up);
+ 
+-	case MSM_JPEG_IOCTL_TEST_DUMP_REGION32:
+-		rc = msm_jpeg_ioctl_test_dump_region(pgmn_dev, arg);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 9, struct msm_jpeg_buf32):
++		return msm_jpeg_buf_cmd32(pgmn_dev, MSM_JPEG_IOCTL_OUTPUT_GET,
++			up);
+ 
+-	case MSM_JPEG_IOCTL_SET_CLK_RATE:
+-		rc = msm_jpeg_ioctl_set_clk_rate(pgmn_dev,
+-			(void __user *) arg);
+-		break;
++	case _IOW(MSM_JPEG_IOCTL_MAGIC, 15, compat_ulong_t):
++		return __msm_jpeg_ioctl(pgmn_dev,
++			MSM_JPEG_IOCTL_TEST_DUMP_REGION, arg);
+ 
+ 	default:
+-		JPEG_PR_ERR(KERN_INFO "%s:%d] cmd = %d not supported\n",
+-		__func__, __LINE__, _IOC_NR(cmd));
+-		rc = -EINVAL;
+-		break;
++		/* os demais levam só um inteiro de 4 bytes */
++		return __msm_jpeg_ioctl(pgmn_dev, cmd, (unsigned long)up);
+ 	}
+-	return rc;
+ }
+ #else
+ long __msm_jpeg_compat_ioctl(struct msm_jpeg_device *pgmn_dev,
+diff --git a/drivers/media/platform/msm/camera_v2_o7/msm.c b/drivers/media/platform/msm/camera_v2_o7/msm.c
+index 21770954..2fe7559e 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/msm.c
++++ b/drivers/media/platform/msm/camera_v2_o7/msm.c
+@@ -47,6 +47,11 @@ spinlock_t msm_eventq_lock;
+ static struct pid *msm_pid;
+ spinlock_t msm_pid_lock;
+ static int  module_init_status;
++
++#ifdef CAM_DEBUG_RUNTIME
++int msm_cam_debug;
++module_param(msm_cam_debug, int, 0644);
++#endif
+ struct msm_cam_dummy_queue {
+ 	wait_queue_head_t state_wait;
+ };
+@@ -285,6 +290,9 @@ static void msm_sd_unregister_subdev(struct video_device *vdev)
+ 	kzfree(vdev);
+ }
+ 
++/* iguais às operações padrão, mais a tradução dos comandos de 32 bits */
++static struct v4l2_file_operations msm_sd_fops;
++
+ static inline int __msm_sd_register_subdev(struct v4l2_subdev *sd)
+ {
+ 	int rc = 0;
+@@ -312,7 +320,14 @@ static inline int __msm_sd_register_subdev(struct v4l2_subdev *sd)
+ 	video_set_drvdata(vdev, sd);
+ 	strlcpy(vdev->name, sd->name, sizeof(vdev->name));
+ 	vdev->v4l2_dev = msm_v4l2_dev;
+-	vdev->fops = &v4l2_subdev_fops;
++	/* uma vez só: os sensores são registrados com a câmera já em uso */
++	if (!msm_sd_fops.unlocked_ioctl) {
++		msm_sd_fops = v4l2_subdev_fops;
++#ifdef CONFIG_COMPAT
++		msm_sd_fops.compat_ioctl32 = msm_camera_compat_ioctl32;
++#endif
++	}
++	vdev->fops = &msm_sd_fops;
+ 	vdev->release = msm_sd_unregister_subdev;
+ 	rc = __video_register_device(vdev, VFL_TYPE_SUBDEV, -1, 1,
+ 		  sd->owner);
+@@ -366,26 +381,35 @@ int msm_sd_unregister(struct msm_sd_subdev *msm_subdev)
+ 	if (WARN_ON(!msm_subdev))
+ 		return -EINVAL;
+ 
++	if (msm_subdev->list.next)
++		list_del_init(&msm_subdev->list);
+ 	v4l2_device_unregister_subdev(&msm_subdev->sd);
+ 	return 0;
+ }
+ 
++/*
++ * Tempo que a biblioteca espera o servidor da câmera. Sem limite, uma falha
++ * do servidor prendia o mediaserver e o Android não terminava de ligar.
++ */
++#define MSM_CAM_INIT_TIMEOUT_MS	30000
++
+ int msm_cam_get_module_init_status(void)
+ {
+-	int rc;
++	long rc;
++
+ 	pr_warn("msm_cam_get_module_init_status : start\n");
+ 	if (module_init_status == 1)
+ 		return 0;
+-	while (1) {
+-		rc = wait_event_interruptible(cam_dummy_queue.state_wait,
+-			(module_init_status == 1));
+-		if (rc == -ETIMEDOUT)
+-			continue;
+-		else if (rc == 0)
+-			break;
+-	}
+-	pr_err("msm_cam_get_module_init_status : end %d\n", rc);
+-	return 0;
++
++	rc = wait_event_interruptible_timeout(cam_dummy_queue.state_wait,
++		module_init_status == 1,
++		msecs_to_jiffies(MSM_CAM_INIT_TIMEOUT_MS));
++	if (rc == 0)
++		rc = -ETIMEDOUT;
++	else if (rc > 0)
++		rc = 0;
++	pr_err("msm_cam_get_module_init_status : end %ld\n", rc);
++	return rc;
+ }
+ 
+ int msm_create_session(unsigned int session_id, struct video_device *vdev)
+@@ -596,6 +620,10 @@ static int __msm_close_destry_session_notify_apps(void *d1, void *d2)
+ 	return 0;
+ }
+ 
++/* struct v4l2_event ocupa 128 bytes num programa de 32 bits e 136 aqui */
++#define MSM_CAM_V4L2_IOCTL_NOTIFY_MODULE_STATUS32 \
++	_IOC(_IOC_WRITE, 'V', BASE_VIDIOC_PRIVATE + 34, 128)
++
+ static long msm_private_ioctl(struct file *file, void *fh,
+ 	bool valid_prio, unsigned int cmd, void *arg)
+ {
+@@ -607,7 +635,8 @@ static long msm_private_ioctl(struct file *file, void *fh,
+ 	unsigned int stream_id;
+ 	unsigned long spin_flags = 0;
+ 
+-	if (cmd == MSM_CAM_V4L2_IOCTL_NOTIFY_MODULE_STATUS) {
++	if (cmd == MSM_CAM_V4L2_IOCTL_NOTIFY_MODULE_STATUS ||
++		cmd == MSM_CAM_V4L2_IOCTL_NOTIFY_MODULE_STATUS32) {
+ 		module_init_status = *(int *) arg;
+ 		if (module_init_status)
+ 			wake_up(&cam_dummy_queue.state_wait);
+diff --git a/drivers/media/platform/msm/camera_v2_o7/msm_buf_mgr/msm_generic_buf_mgr.c b/drivers/media/platform/msm/camera_v2_o7/msm_buf_mgr/msm_generic_buf_mgr.c
+index eb385616..3a707e08 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/msm_buf_mgr/msm_generic_buf_mgr.c
++++ b/drivers/media/platform/msm/camera_v2_o7/msm_buf_mgr/msm_generic_buf_mgr.c
+@@ -109,8 +109,8 @@ static void msm_buf_mngr_sd_shutdown(struct msm_buf_mngr_device *buf_mngr_dev)
+ 	if (!list_empty(&buf_mngr_dev->buf_qhead)) {
+ 		list_for_each_entry_safe(bufs,
+ 			save, &buf_mngr_dev->buf_qhead, entry) {
+-			pr_err("%s: Error delete invalid bufs =%x, ses_id=%d, str_id=%d, idx=%d\n",
+-				__func__, (unsigned int)bufs, bufs->session_id,
++			pr_err("%s: Error delete invalid bufs =%p, ses_id=%d, str_id=%d, idx=%d\n",
++				__func__, bufs, bufs->session_id,
+ 				bufs->stream_id, bufs->vb2_buf->v4l2_buf.index);
+ 			list_del_init(&bufs->entry);
+ 			kfree(bufs);
+@@ -183,74 +183,6 @@ static long msm_buf_mngr_subdev_ioctl(struct v4l2_subdev *sd,
+ 	return rc;
+ }
+ 
+-#ifdef CONFIG_COMPAT
+-static long msm_bmgr_subdev_fops_compat_ioctl(struct file *file,
+-		unsigned int cmd, unsigned long arg)
+-{
+-	struct video_device *vdev = video_devdata(file);
+-	struct v4l2_subdev *sd = vdev_to_v4l2_subdev(vdev);
+-	int32_t rc = 0;
+-
+-	void __user *up = compat_ptr(arg);
+-
+-	struct msm_buf_mngr_info32_t *buf_info32 = NULL;
+-	struct msm_buf_mngr_info *buf_info;
+-
+-	if (copy_from_user(buf_info32, (void __user *)up,
+-				sizeof(struct msm_buf_mngr_info32_t)))
+-		return -EFAULT;
+-
+-	buf_info->session_id = buf_info32->session_id;
+-	buf_info->stream_id = buf_info32->stream_id;
+-	buf_info->frame_id = buf_info32->frame_id;
+-	buf_info->index = buf_info32->index;
+-	buf_info->timestamp.tv_sec = (long) buf_info32->timestamp.tv_sec;
+-	buf_info->timestamp.tv_usec = (long) buf_info32->timestamp.tv_usec;
+-
+-	/* Convert 32 bit IOCTL ID's to 64 bit IOCTL ID's
+-	 * except VIDIOC_MSM_CPP_CFG32, which needs special
+-	 * processing
+-	 */
+-	switch (cmd) {
+-	case VIDIOC_MSM_BUF_MNGR_GET_BUF32:
+-		cmd = VIDIOC_MSM_BUF_MNGR_GET_BUF;
+-		break;
+-	case VIDIOC_MSM_BUF_MNGR_BUF_DONE32:
+-		cmd = VIDIOC_MSM_BUF_MNGR_BUF_DONE;
+-		break;
+-	case VIDIOC_MSM_BUF_MNGR_PUT_BUF32:
+-		cmd = VIDIOC_MSM_BUF_MNGR_PUT_BUF;
+-		break;
+-	default:
+-		pr_debug("%s : unsupported compat type", __func__);
+-		break;
+-	}
+-
+-	switch (cmd) {
+-	case VIDIOC_MSM_BUF_MNGR_GET_BUF:
+-	case VIDIOC_MSM_BUF_MNGR_BUF_DONE:
+-	case VIDIOC_MSM_BUF_MNGR_PUT_BUF:
+-		rc = v4l2_subdev_call(sd, core, ioctl, cmd, buf_info);
+-		break;
+-	default:
+-		pr_debug("%s : unsupported compat type", __func__);
+-		break;
+-	}
+-
+-	buf_info32->session_id = buf_info->session_id;
+-	buf_info32->stream_id = buf_info->stream_id;
+-	buf_info32->index = buf_info->index;
+-	buf_info32->timestamp.tv_sec = (int32_t) buf_info->timestamp.tv_sec;
+-	buf_info32->timestamp.tv_usec = (int32_t) buf_info->timestamp.tv_usec;
+-
+-	if (copy_to_user((void __user *)up, buf_info32,
+-			sizeof(struct msm_buf_mngr_info32_t)))
+-		return -EFAULT;
+-
+-	return 0;
+-}
+-#endif
+-
+ static struct v4l2_subdev_core_ops msm_buf_mngr_subdev_core_ops = {
+ 	.ioctl = msm_buf_mngr_subdev_ioctl,
+ };
+@@ -308,8 +240,7 @@ static int32_t __init msm_buf_mngr_init(void)
+ 	msm_buf_v4l2_subdev_fops.poll = v4l2_subdev_fops.poll;
+ 
+ #ifdef CONFIG_COMPAT
+-	msm_buf_v4l2_subdev_fops.compat_ioctl32 =
+-			msm_bmgr_subdev_fops_compat_ioctl;
++	msm_buf_v4l2_subdev_fops.compat_ioctl32 = msm_camera_compat_ioctl32;
+ #endif
+ 	snprintf(msm_buf_mngr_dev->subdev.sd.name,
+ 		ARRAY_SIZE(msm_buf_mngr_dev->subdev.sd.name), "msm_buf_mngr");
+diff --git a/drivers/media/platform/msm/camera_v2_o7/msm_compat32.c b/drivers/media/platform/msm/camera_v2_o7/msm_compat32.c
+new file mode 100644
+index 00000000..6a079e24
+--- /dev/null
++++ b/drivers/media/platform/msm/camera_v2_o7/msm_compat32.c
+@@ -0,0 +1,1331 @@
++/*
++ * Tradutor de comandos de 32 para 64 bits da câmera do Galaxy On7 (o7prolte).
++ *
++ * As bibliotecas de câmera do aparelho são de 32 bits. Num kernel arm64 as
++ * estruturas que elas passam por ioctl têm outro tamanho e outros
++ * deslocamentos (ponteiros, long e timeval dobram), então cada comando é
++ * convertido aqui, na porta de entrada. Os drivers só enxergam o formato de
++ * 64 bits e continuam lendo tudo com copy_from_user().
++ *
++ * As estruturas convertidas ficam na pilha do próprio programa, abaixo do SP,
++ * como faz o resto do kernel com compat_alloc_user_space().
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 and
++ * only version 2 as published by the Free Software Foundation.
++ */
++
++#define pr_fmt(fmt) "cam_compat32: " fmt
++
++#include <linux/bug.h>
++#include <linux/compat.h>
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/ratelimit.h>
++#include <linux/slab.h>
++#include <linux/uaccess.h>
++#include <linux/videodev2.h>
++#include <media/v4l2-dev.h>
++#include <media/v4l2-subdev.h>
++#include <media/msm_cam_sensor.h>
++#include <media/msmb_camera.h>
++#include <media/msmb_generic_buf_mgr.h>
++#include <media/msmb_isp.h>
++#include <media/msmb_pproc.h>
++#include "msm_sd.h"
++
++/* 1 = registra todos os comandos traduzidos; 0 = só os que falham */
++static int debug;
++module_param(debug, int, 0644);
++
++#define MAX_POWER_SETTINGS	64
++#define MAX_BURST_REGS		4096
++
++/* ---------------------------------------------------------------------- */
++/* Espaço temporário na pilha do programa                                  */
++
++/*
++ * compat_alloc_user_space() devolve sempre "SP - tamanho". Somando o que já
++ * foi usado, cada pedaço novo fica logo abaixo do anterior.
++ */
++struct scratch {
++	size_t used;
++};
++
++static void __user *scratch_get(struct scratch *s, size_t len)
++{
++	s->used = ALIGN(s->used + len, 16);
++	return compat_alloc_user_space(s->used);
++}
++
++static void __user *scratch_put(struct scratch *s, const void *k, size_t len)
++{
++	void __user *u = scratch_get(s, len);
++
++	if (!u || copy_to_user(u, k, len))
++		return NULL;
++	return u;
++}
++
++static long call64(struct file *file, unsigned int cmd, void __user *u)
++{
++	return video_devdata(file)->fops->unlocked_ioctl(file, cmd,
++		(unsigned long)u);
++}
++
++/* ---------------------------------------------------------------------- */
++/* Sensores                                                                */
++
++struct power_setting32 {
++	uint32_t seq_type;
++	uint16_t seq_val;
++	compat_long_t config_val;
++	uint16_t delay;
++	compat_uptr_t data[10];
++};
++
++/* só os ponteiros do meio mudam; início e fim são iguais nos dois lados */
++#define SLAVE_HEAD	offsetof(struct msm_camera_sensor_slave_info, \
++				power_setting_array)
++#define SLAVE_TAIL_OFF	offsetof(struct msm_camera_sensor_slave_info, \
++				is_init_params_valid)
++#define SLAVE_TAIL	(sizeof(struct msm_camera_sensor_slave_info) - \
++				SLAVE_TAIL_OFF)
++
++struct slave_info32 {
++	uint8_t head[120];
++	compat_uptr_t power_setting;
++	uint16_t size;
++	compat_uptr_t power_down_setting;
++	uint16_t size_down;
++	uint8_t tail[144];
++};
++
++struct sensorb_cfg32 {
++	int cfgtype;
++	int flicker_type;
++	union {
++		uint8_t raw[92];
++		compat_uptr_t setting;
++	} cfg;
++};
++
++struct sensor_init_cfg32 {
++	uint32_t cfgtype;
++	compat_uptr_t setting;
++};
++
++struct i2c_reg_setting32 {
++	compat_uptr_t reg_setting;
++	uint16_t size;
++	uint32_t addr_type;
++	uint32_t data_type;
++	uint16_t delay;
++};
++
++struct i2c_burst_reg32 {
++	uint16_t reg_addr;
++	compat_uptr_t reg_burst_data;
++	uint16_t reg_data_size;
++	uint32_t delay;
++};
++
++struct i2c_seq_reg_setting32 {
++	compat_uptr_t reg_setting;
++	uint16_t size;
++	uint32_t addr_type;
++	uint16_t delay;
++};
++
++struct i2c_array_write32 {
++	struct i2c_reg_setting32 conf_array;
++	uint16_t slave_addr;
++};
++
++struct i2c_read32 {
++	uint16_t slave_addr;
++	uint16_t reg_addr;
++	uint32_t data_type;
++	compat_uptr_t data;
++};
++
++#define VIDIOC_MSM_SENSOR_CFG32 \
++	_IOWR('V', BASE_VIDIOC_PRIVATE + 1, struct sensorb_cfg32)
++#define VIDIOC_MSM_SENSOR_INIT_CFG32 \
++	_IOWR('V', BASE_VIDIOC_PRIVATE + 10, struct sensor_init_cfg32)
++
++static int get_power32(struct scratch *s, compat_uptr_t from, uint16_t n,
++	struct msm_sensor_power_setting __user **to)
++{
++	struct power_setting32 __user *u32 = compat_ptr(from);
++	struct msm_sensor_power_setting __user *u64;
++	struct msm_sensor_power_setting k64;
++	struct power_setting32 k32;
++	uint16_t i;
++
++	*to = NULL;
++	if (!from)
++		return 0;
++	if (n > MAX_POWER_SETTINGS)
++		return -EINVAL;
++
++	u64 = scratch_get(s, (n ? n : 1) * sizeof(*u64));
++	if (!u64)
++		return -EFAULT;
++
++	for (i = 0; i < n; i++) {
++		if (copy_from_user(&k32, &u32[i], sizeof(k32)))
++			return -EFAULT;
++		/* data[] é rascunho do driver: tem de começar zerado */
++		memset(&k64, 0, sizeof(k64));
++		k64.seq_type = k32.seq_type;
++		k64.seq_val = k32.seq_val;
++		k64.config_val = k32.config_val;
++		k64.delay = k32.delay;
++		if (copy_to_user(&u64[i], &k64, sizeof(k64)))
++			return -EFAULT;
++	}
++	*to = u64;
++	return 0;
++}
++
++static int get_slave_info32(struct scratch *s,
++	struct slave_info32 __user *u32,
++	struct msm_camera_sensor_slave_info __user **to)
++{
++	struct msm_camera_sensor_slave_info *k64;
++	struct msm_sensor_power_setting_array *pa;
++	struct slave_info32 *k32;
++	uint16_t n_down;
++	int rc = -ENOMEM;
++
++	BUILD_BUG_ON(sizeof(struct slave_info32) != 280);
++	BUILD_BUG_ON(sizeof(struct power_setting32) != 56);
++	BUILD_BUG_ON(SLAVE_HEAD != sizeof(k32->head));
++	BUILD_BUG_ON(SLAVE_TAIL != sizeof(k32->tail));
++
++	k32 = kmalloc(sizeof(*k32), GFP_KERNEL);
++	k64 = kzalloc(sizeof(*k64), GFP_KERNEL);
++	if (!k32 || !k64)
++		goto out;
++
++	rc = -EFAULT;
++	if (copy_from_user(k32, u32, sizeof(*k32)))
++		goto out;
++
++	memcpy(k64, k32->head, SLAVE_HEAD);
++	memcpy((uint8_t *)k64 + SLAVE_TAIL_OFF, k32->tail, SLAVE_TAIL);
++
++	pa = &k64->power_setting_array;
++	pa->size = k32->size;
++	pa->size_down = k32->size_down;
++	/* sem size_down o driver lê "size" itens da lista de desligamento */
++	n_down = k32->size_down ? k32->size_down : k32->size;
++
++	rc = get_power32(s, k32->power_setting, k32->size,
++		(struct msm_sensor_power_setting __user **)&pa->power_setting);
++	if (rc < 0)
++		goto out;
++	rc = get_power32(s, k32->power_down_setting, n_down,
++		(struct msm_sensor_power_setting __user **)
++		&pa->power_down_setting);
++	if (rc < 0)
++		goto out;
++
++	*to = scratch_put(s, k64, sizeof(*k64));
++	rc = *to ? 0 : -EFAULT;
++out:
++	kfree(k32);
++	kfree(k64);
++	return rc;
++}
++
++/* devolve o que o driver preencheu: nome do subdev, sessão, ângulo etc. */
++static int put_slave_info32(struct slave_info32 __user *u32,
++	struct msm_camera_sensor_slave_info __user *u64)
++{
++	return copy_in_user(u32->tail, (uint8_t __user *)u64 + SLAVE_TAIL_OFF,
++		SLAVE_TAIL) ? -EFAULT : 0;
++}
++
++static int get_reg_setting32(struct scratch *s,
++	const struct i2c_reg_setting32 *k32,
++	struct msm_camera_i2c_reg_setting *k64)
++{
++	struct i2c_burst_reg32 __user *b32 = compat_ptr(k32->reg_setting);
++	struct msm_camera_i2c_burst_reg_array __user *b64;
++	struct msm_camera_i2c_burst_reg_array kb64;
++	struct i2c_burst_reg32 kb32;
++	uint16_t i;
++
++	memset(k64, 0, sizeof(*k64));
++	k64->reg_setting = compat_ptr(k32->reg_setting);
++	k64->size = k32->size;
++	k64->addr_type = k32->addr_type;
++	k64->data_type = k32->data_type;
++	k64->delay = k32->delay;
++
++	/* a lista comum tem o mesmo formato; só a de rajada leva ponteiros */
++	if (k32->data_type != MSM_CAMERA_I2C_BURST_DATA || !k32->size)
++		return 0;
++	if (k32->size > MAX_BURST_REGS)
++		return -EINVAL;
++
++	b64 = scratch_get(s, k32->size * sizeof(*b64));
++	if (!b64)
++		return -EFAULT;
++	for (i = 0; i < k32->size; i++) {
++		if (copy_from_user(&kb32, &b32[i], sizeof(kb32)))
++			return -EFAULT;
++		memset(&kb64, 0, sizeof(kb64));
++		kb64.reg_addr = kb32.reg_addr;
++		kb64.reg_burst_data = compat_ptr(kb32.reg_burst_data);
++		kb64.reg_data_size = kb32.reg_data_size;
++		kb64.delay = kb32.delay;
++		if (copy_to_user(&b64[i], &kb64, sizeof(kb64)))
++			return -EFAULT;
++	}
++	k64->reg_setting = (void __force *)b64;
++	return 0;
++}
++
++static noinline long sensor_cfg32(struct file *file, void __user *up)
++{
++	struct sensorb_cfg32 __user *u32 = up;
++	struct sensorb_cfg_data __user *u64;
++	struct msm_camera_sensor_slave_info __user *slave64 = NULL;
++	struct scratch s = { 0 };
++	struct sensorb_cfg32 k32;
++	struct sensorb_cfg_data k64;
++	void __user *setting;
++	bool inline_data = false;
++	long rc = 0;
++
++	BUILD_BUG_ON(sizeof(struct sensorb_cfg32) != 100);
++	BUILD_BUG_ON(offsetof(struct sensorb_cfg_data, cfg) !=
++		offsetof(struct sensorb_cfg32, cfg));
++	BUILD_BUG_ON(sizeof(k64.cfg.sensor_info) != sizeof(k32.cfg));
++
++	if (copy_from_user(&k32, u32, sizeof(k32)))
++		return -EFAULT;
++
++	memset(&k64, 0, sizeof(k64));
++	k64.cfgtype = k32.cfgtype;
++	k64.flicker_type = k32.flicker_type;
++	setting = compat_ptr(k32.cfg.setting);
++
++	switch (k32.cfgtype) {
++	case CFG_SET_SLAVE_INFO:
++		rc = get_slave_info32(&s, setting, &slave64);
++		k64.cfg.setting = (void __force *)slave64;
++		break;
++
++	case CFG_WRITE_I2C_ARRAY:
++	case CFG_SET_STOP_STREAM_SETTING: {
++		struct i2c_reg_setting32 r32;
++		struct msm_camera_i2c_reg_setting r64;
++
++		BUILD_BUG_ON(sizeof(r32) != 20);
++		BUILD_BUG_ON(sizeof(struct i2c_burst_reg32) != 16);
++		if (copy_from_user(&r32, setting, sizeof(r32)))
++			return -EFAULT;
++		rc = get_reg_setting32(&s, &r32, &r64);
++		if (rc < 0)
++			break;
++		k64.cfg.setting = (void __force *)scratch_put(&s, &r64,
++			sizeof(r64));
++		if (!k64.cfg.setting)
++			rc = -EFAULT;
++		break;
++	}
++
++	case CFG_SLAVE_WRITE_I2C_ARRAY: {
++		struct i2c_array_write32 w32;
++		struct msm_camera_i2c_array_write_config w64;
++
++		BUILD_BUG_ON(sizeof(w32) != 24);
++		if (copy_from_user(&w32, setting, sizeof(w32)))
++			return -EFAULT;
++		memset(&w64, 0, sizeof(w64));
++		rc = get_reg_setting32(&s, &w32.conf_array, &w64.conf_array);
++		if (rc < 0)
++			break;
++		w64.slave_addr = w32.slave_addr;
++		k64.cfg.setting = (void __force *)scratch_put(&s, &w64,
++			sizeof(w64));
++		if (!k64.cfg.setting)
++			rc = -EFAULT;
++		break;
++	}
++
++	case CFG_WRITE_I2C_SEQ_ARRAY: {
++		struct i2c_seq_reg_setting32 q32;
++		struct msm_camera_i2c_seq_reg_setting q64;
++
++		BUILD_BUG_ON(sizeof(q32) != 16);
++		if (copy_from_user(&q32, setting, sizeof(q32)))
++			return -EFAULT;
++		memset(&q64, 0, sizeof(q64));
++		q64.reg_setting = compat_ptr(q32.reg_setting);
++		q64.size = q32.size;
++		q64.addr_type = q32.addr_type;
++		q64.delay = q32.delay;
++		k64.cfg.setting = (void __force *)scratch_put(&s, &q64,
++			sizeof(q64));
++		if (!k64.cfg.setting)
++			rc = -EFAULT;
++		break;
++	}
++
++	case CFG_SLAVE_READ_I2C: {
++		struct i2c_read32 r32;
++		struct msm_camera_i2c_read_config r64;
++
++		BUILD_BUG_ON(sizeof(r32) != 12);
++		if (copy_from_user(&r32, setting, sizeof(r32)))
++			return -EFAULT;
++		memset(&r64, 0, sizeof(r64));
++		r64.slave_addr = r32.slave_addr;
++		r64.reg_addr = r32.reg_addr;
++		r64.data_type = r32.data_type;
++		r64.data = compat_ptr(r32.data);
++		k64.cfg.setting = (void __force *)scratch_put(&s, &r64,
++			sizeof(r64));
++		if (!k64.cfg.setting)
++			rc = -EFAULT;
++		break;
++	}
++
++	default:
++		/* dados dentro da própria estrutura, no mesmo lugar */
++		memcpy(&k64.cfg, &k32.cfg, sizeof(k32.cfg));
++		inline_data = true;
++		break;
++	}
++	if (rc < 0)
++		return rc;
++
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++
++	rc = call64(file, VIDIOC_MSM_SENSOR_CFG, u64);
++	if (rc >= 0 && inline_data &&
++		copy_in_user(&u32->cfg, &u64->cfg, sizeof(u32->cfg)))
++		return -EFAULT;
++	return rc;
++}
++
++static noinline long sensor_init_cfg32(struct file *file, void __user *up)
++{
++	struct msm_camera_sensor_slave_info __user *slave64 = NULL;
++	struct sensor_init_cfg_data __user *u64;
++	struct scratch s = { 0 };
++	struct sensor_init_cfg32 k32;
++	struct sensor_init_cfg_data k64;
++	long rc;
++
++	BUILD_BUG_ON(sizeof(k32) != 8);
++	if (copy_from_user(&k32, up, sizeof(k32)))
++		return -EFAULT;
++
++	memset(&k64, 0, sizeof(k64));
++	k64.cfgtype = k32.cfgtype;
++	if (k32.cfgtype == CFG_SINIT_PROBE && k32.setting) {
++		rc = get_slave_info32(&s, compat_ptr(k32.setting), &slave64);
++		if (rc < 0)
++			return rc;
++		k64.cfg.setting = (void __force *)slave64;
++	}
++
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++
++	rc = call64(file, VIDIOC_MSM_SENSOR_INIT_CFG, u64);
++	/* o driver preenche slave_info até quando o sensor não ligou */
++	if (slave64 && put_slave_info32(compat_ptr(k32.setting), slave64) &&
++		rc >= 0)
++		rc = -EFAULT;
++	return rc;
++}
++
++/* ---------------------------------------------------------------------- */
++/* CSID e CSIPHY (recepção MIPI)                                           */
++
++struct csid_params32 {
++	uint8_t lane_cnt;
++	uint16_t lane_assign;
++	uint8_t phy_sel;
++	struct {
++		uint8_t num_cid;
++		compat_uptr_t vc_cfg[MAX_CID];
++	} lut_params;
++};
++
++struct csi_cfg32 {
++	uint32_t cfgtype;
++	union {
++		uint32_t csid_version;
++		compat_uptr_t params;
++	} cfg;
++};
++
++#define VIDIOC_MSM_CSIPHY_IO_CFG32 \
++	_IOWR('V', BASE_VIDIOC_PRIVATE + 4, struct csi_cfg32)
++#define VIDIOC_MSM_CSID_IO_CFG32 \
++	_IOWR('V', BASE_VIDIOC_PRIVATE + 5, struct csi_cfg32)
++
++static noinline long csid_cfg32(struct file *file, void __user *up)
++{
++	struct csi_cfg32 __user *u32 = up;
++	struct csid_cfg_data __user *u64;
++	struct scratch s = { 0 };
++	struct csi_cfg32 k32;
++	struct csid_cfg_data k64;
++	uint32_t version;
++	long rc;
++	int i;
++
++	BUILD_BUG_ON(sizeof(struct csi_cfg32) != 8);
++	BUILD_BUG_ON(sizeof(struct csid_params32) != 76);
++	if (copy_from_user(&k32, u32, sizeof(k32)))
++		return -EFAULT;
++
++	memset(&k64, 0, sizeof(k64));
++	k64.cfgtype = k32.cfgtype;
++	if (k32.cfgtype == CSID_CFG) {
++		struct csid_params32 p32;
++		struct msm_camera_csid_params p64;
++
++		if (copy_from_user(&p32, compat_ptr(k32.cfg.params),
++			sizeof(p32)))
++			return -EFAULT;
++		memset(&p64, 0, sizeof(p64));
++		p64.lane_cnt = p32.lane_cnt;
++		p64.lane_assign = p32.lane_assign;
++		p64.phy_sel = p32.phy_sel;
++		p64.lut_params.num_cid = p32.lut_params.num_cid;
++		for (i = 0; i < MAX_CID; i++)
++			p64.lut_params.vc_cfg[i] =
++				compat_ptr(p32.lut_params.vc_cfg[i]);
++		k64.cfg.csid_params = (void __force *)scratch_put(&s, &p64,
++			sizeof(p64));
++		if (!k64.cfg.csid_params)
++			return -EFAULT;
++	}
++
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++
++	rc = call64(file, VIDIOC_MSM_CSID_IO_CFG, u64);
++	if (rc >= 0 && k32.cfgtype == CSID_INIT &&
++		(get_user(version, &u64->cfg.csid_version) ||
++		put_user(version, &u32->cfg.csid_version)))
++		return -EFAULT;
++	return rc;
++}
++
++static noinline long csiphy_cfg32(struct file *file, void __user *up)
++{
++	struct csiphy_cfg_data __user *u64;
++	struct scratch s = { 0 };
++	struct csi_cfg32 k32;
++	struct csiphy_cfg_data k64;
++
++	if (copy_from_user(&k32, up, sizeof(k32)))
++		return -EFAULT;
++
++	memset(&k64, 0, sizeof(k64));
++	k64.cfgtype = k32.cfgtype;
++	k64.cfg.csiphy_params = compat_ptr(k32.cfg.params);
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++	return call64(file, VIDIOC_MSM_CSIPHY_IO_CFG, u64);
++}
++
++/* ---------------------------------------------------------------------- */
++/* Foco (atuador)                                                          */
++
++struct act_move32 {
++	int8_t dir;
++	int8_t sign_dir;
++	int16_t dest_step_pos;
++	int32_t num_steps;
++	uint16_t curr_lens_pos;
++	compat_uptr_t ringing_params;
++};
++
++struct act_set_info32 {
++	uint32_t act_type;
++	uint8_t reg_tbl_size;
++	uint16_t data_size;
++	uint16_t init_setting_size;
++	uint32_t i2c_addr;
++	uint32_t i2c_addr_type;
++	uint32_t i2c_data_type;
++	compat_uptr_t reg_tbl_params;
++	compat_uptr_t init_settings;
++
++	int16_t initial_code;
++	uint16_t pwd_step;
++	uint16_t region_size;
++	uint32_t total_steps;
++	compat_uptr_t region_params;
++};
++
++struct act_cfg32 {
++	int cfgtype;
++	int sw_landing_type;
++	uint8_t is_af_supported;
++	union {
++		struct act_move32 move;
++		struct act_set_info32 set_info;
++		struct msm_actuator_get_info_t get_info;
++		struct msm_actuator_set_position_t setpos;
++		uint32_t cam_name;
++	} cfg;
++};
++
++#define VIDIOC_MSM_ACTUATOR_CFG32 \
++	_IOWR('V', BASE_VIDIOC_PRIVATE + 6, struct act_cfg32)
++
++static noinline long actuator_cfg32(struct file *file, void __user *up)
++{
++	struct msm_actuator_cfg_data __user *u64;
++	struct scratch s = { 0 };
++	struct act_cfg32 k32;
++	struct msm_actuator_cfg_data k64;
++	long rc;
++
++	BUILD_BUG_ON(sizeof(struct act_move32) != 16);
++	BUILD_BUG_ON(sizeof(struct act_set_info32) != 48);
++	BUILD_BUG_ON(sizeof(struct act_cfg32) != 204);
++	if (copy_from_user(&k32, up, sizeof(k32)))
++		return -EFAULT;
++
++	memset(&k64, 0, sizeof(k64));
++	k64.cfgtype = k32.cfgtype;
++	k64.sw_landing_type = k32.sw_landing_type;
++	k64.is_af_supported = k32.is_af_supported;
++
++	switch (k32.cfgtype) {
++	case CFG_SET_ACTUATOR_INFO: {
++		struct msm_actuator_params_t *p =
++			&k64.cfg.set_info.actuator_params;
++		struct msm_actuator_tuning_params_t *t =
++			&k64.cfg.set_info.af_tuning_params;
++
++		p->act_type = k32.cfg.set_info.act_type;
++		p->reg_tbl_size = k32.cfg.set_info.reg_tbl_size;
++		p->data_size = k32.cfg.set_info.data_size;
++		p->init_setting_size = k32.cfg.set_info.init_setting_size;
++		p->i2c_addr = k32.cfg.set_info.i2c_addr;
++		p->i2c_addr_type = k32.cfg.set_info.i2c_addr_type;
++		p->i2c_data_type = k32.cfg.set_info.i2c_data_type;
++		p->reg_tbl_params = compat_ptr(k32.cfg.set_info.reg_tbl_params);
++		p->init_settings = compat_ptr(k32.cfg.set_info.init_settings);
++		t->initial_code = k32.cfg.set_info.initial_code;
++		t->pwd_step = k32.cfg.set_info.pwd_step;
++		t->region_size = k32.cfg.set_info.region_size;
++		t->total_steps = k32.cfg.set_info.total_steps;
++		t->region_params = compat_ptr(k32.cfg.set_info.region_params);
++		break;
++	}
++
++	case CFG_SET_DEFAULT_FOCUS:
++	case CFG_MOVE_FOCUS:
++	case CFG_SET_ACTUATOR_SW_LANDING:
++		k64.cfg.move.dir = k32.cfg.move.dir;
++		k64.cfg.move.sign_dir = k32.cfg.move.sign_dir;
++		k64.cfg.move.dest_step_pos = k32.cfg.move.dest_step_pos;
++		k64.cfg.move.num_steps = k32.cfg.move.num_steps;
++		k64.cfg.move.curr_lens_pos = k32.cfg.move.curr_lens_pos;
++		k64.cfg.move.ringing_params =
++			compat_ptr(k32.cfg.move.ringing_params);
++		break;
++
++	case CFG_SET_POSITION:
++		k64.cfg.setpos = k32.cfg.setpos;
++		break;
++
++	default:
++		k64.cfg.get_info = k32.cfg.get_info;
++		break;
++	}
++
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++
++	rc = call64(file, VIDIOC_MSM_ACTUATOR_CFG, u64);
++	if (rc < 0)
++		return rc;
++
++	/* respostas: suporte a foco, nome da câmera e posição da lente */
++	if (copy_from_user(&k64, u64, sizeof(k64)))
++		return -EFAULT;
++	k32.is_af_supported = k64.is_af_supported;
++	switch (k32.cfgtype) {
++	case CFG_GET_ACTUATOR_INFO:
++		k32.cfg.cam_name = k64.cfg.cam_name;
++		break;
++	case CFG_SET_DEFAULT_FOCUS:
++	case CFG_MOVE_FOCUS:
++	case CFG_SET_ACTUATOR_SW_LANDING:
++		k32.cfg.move.curr_lens_pos = k64.cfg.move.curr_lens_pos;
++		break;
++	}
++	return copy_to_user(up, &k32, sizeof(k32)) ? -EFAULT : rc;
++}
++
++/* ---------------------------------------------------------------------- */
++/* EEPROM: mesmo tamanho e mesmo número nos dois lados, miolo diferente    */
++
++struct eeprom_cfg32 {
++	uint32_t cfgtype;
++	uint8_t is_supported;
++	union {
++		uint8_t raw[MAX_EEPROM_NAME];
++		struct {
++			compat_uptr_t dbuffer;
++			uint32_t num_bytes;
++			uint32_t addr;
++			uint32_t comp_size;
++		} read_data;
++		struct {
++			compat_uptr_t dbuffer;
++			uint32_t num_bytes;
++			uint32_t addr;
++			compat_uptr_t write_size;
++			uint8_t compress;
++		} write_data;
++	} cfg;
++};
++
++static noinline long eeprom_cfg32(struct file *file, void __user *up)
++{
++	struct msm_eeprom_cfg_data __user *u64;
++	struct scratch s = { 0 };
++	struct eeprom_cfg32 k32;
++	struct msm_eeprom_cfg_data k64;
++	bool inline_data = false;
++	long rc;
++
++	BUILD_BUG_ON(sizeof(struct eeprom_cfg32) != 40);
++	BUILD_BUG_ON(sizeof(k64.cfg) != sizeof(k32.cfg));
++	if (copy_from_user(&k32, up, sizeof(k32)))
++		return -EFAULT;
++
++	memset(&k64, 0, sizeof(k64));
++	k64.cfgtype = k32.cfgtype;
++	k64.is_supported = k32.is_supported;
++
++	switch (k32.cfgtype) {
++	case CFG_EEPROM_READ_CAL_DATA:
++	case CFG_EEPROM_READ_DATA:
++	case CFG_EEPROM_READ_COMPRESSED_DATA:
++	case CFG_EEPROM_READ_DATA_FROM_HW:
++	case CFG_EEPROM_GET_FW_VERSION_INFO:
++		k64.cfg.read_data.dbuffer =
++			compat_ptr(k32.cfg.read_data.dbuffer);
++		k64.cfg.read_data.num_bytes = k32.cfg.read_data.num_bytes;
++		k64.cfg.read_data.addr = k32.cfg.read_data.addr;
++		k64.cfg.read_data.comp_size = k32.cfg.read_data.comp_size;
++		break;
++
++	case CFG_EEPROM_WRITE_DATA:
++		k64.cfg.write_data.dbuffer =
++			compat_ptr(k32.cfg.write_data.dbuffer);
++		k64.cfg.write_data.num_bytes = k32.cfg.write_data.num_bytes;
++		k64.cfg.write_data.addr = k32.cfg.write_data.addr;
++		k64.cfg.write_data.write_size =
++			compat_ptr(k32.cfg.write_data.write_size);
++		k64.cfg.write_data.compress = k32.cfg.write_data.compress;
++		break;
++
++	default:
++		memcpy(&k64.cfg, &k32.cfg, sizeof(k32.cfg));
++		inline_data = true;
++		break;
++	}
++
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++
++	rc = call64(file, VIDIOC_MSM_EEPROM_CFG, u64);
++	if (rc < 0)
++		return rc;
++
++	if (copy_from_user(&k64, u64, sizeof(k64)))
++		return -EFAULT;
++	k32.is_supported = k64.is_supported;
++	if (inline_data)
++		memcpy(&k32.cfg, &k64.cfg, sizeof(k32.cfg));
++	return copy_to_user(up, &k32, sizeof(k32)) ? -EFAULT : rc;
++}
++
++/* ---------------------------------------------------------------------- */
++/* ISP (VFE)                                                               */
++
++struct vfe_cfg_cmd32 {
++	uint16_t num_cfg;
++	uint16_t cmd_len;
++	uint32_t frame_id;
++	compat_uptr_t cfg_data;
++	compat_uptr_t cfg_cmd;
++};
++
++struct plane32 {
++	uint32_t bytesused;
++	uint32_t length;
++	uint32_t m;
++	uint32_t data_offset;
++	uint32_t reserved[11];
++};
++
++struct isp_qbuf32 {
++	uint32_t handle;
++	int32_t buf_idx;
++	struct {
++		uint32_t index;
++		uint32_t type;
++		uint32_t bytesused;
++		uint32_t flags;
++		uint32_t field;
++		struct compat_timeval timestamp;
++		struct v4l2_timecode timecode;
++		uint32_t sequence;
++		uint32_t memory;
++		uint32_t m;
++		uint32_t length;
++		uint32_t reserved2;
++		uint32_t reserved;
++	} buffer;
++	uint32_t dirty_buf;
++};
++
++#define VIDIOC_MSM_VFE_REG_CFG32 \
++	_IOWR('V', BASE_VIDIOC_PRIVATE, struct vfe_cfg_cmd32)
++#define VIDIOC_MSM_ISP_ENQUEUE_BUF32 \
++	_IOWR('V', BASE_VIDIOC_PRIVATE + 2, struct isp_qbuf32)
++
++static noinline long vfe_reg_cfg32(struct file *file, void __user *up)
++{
++	struct msm_vfe_cfg_cmd2 __user *u64;
++	struct scratch s = { 0 };
++	struct vfe_cfg_cmd32 k32;
++	struct msm_vfe_cfg_cmd2 k64;
++
++	BUILD_BUG_ON(sizeof(k32) != 16);
++	if (copy_from_user(&k32, up, sizeof(k32)))
++		return -EFAULT;
++
++	memset(&k64, 0, sizeof(k64));
++	k64.num_cfg = k32.num_cfg;
++	k64.cmd_len = k32.cmd_len;
++	k64.frame_id = k32.frame_id;
++	k64.cfg_data = compat_ptr(k32.cfg_data);
++	k64.cfg_cmd = compat_ptr(k32.cfg_cmd);
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++	return call64(file, VIDIOC_MSM_VFE_REG_CFG, u64);
++}
++
++/* se a lista não for legível, o driver decide o que fazer com ela */
++static struct v4l2_plane __user *get_planes32(struct scratch *s,
++	uint32_t from, uint32_t n)
++{
++	struct plane32 __user *u32 = compat_ptr(from);
++	struct v4l2_plane __user *u64;
++	struct v4l2_plane k64;
++	struct plane32 k32;
++	uint32_t i;
++
++	if (!from || !n || n > VIDEO_MAX_PLANES)
++		return (void __user *)u32;
++
++	u64 = scratch_get(s, n * sizeof(*u64));
++	if (!u64)
++		return (void __user *)u32;
++	for (i = 0; i < n; i++) {
++		if (copy_from_user(&k32, &u32[i], sizeof(k32)))
++			return (void __user *)u32;
++		memset(&k64, 0, sizeof(k64));
++		k64.bytesused = k32.bytesused;
++		k64.length = k32.length;
++		k64.m.userptr = k32.m;
++		k64.data_offset = k32.data_offset;
++		memcpy(k64.reserved, k32.reserved, sizeof(k64.reserved));
++		if (copy_to_user(&u64[i], &k64, sizeof(k64)))
++			return (void __user *)u32;
++	}
++	return u64;
++}
++
++static noinline long isp_enqueue_buf32(struct file *file, void __user *up)
++{
++	struct msm_isp_qbuf_info __user *u64;
++	struct scratch s = { 0 };
++	struct isp_qbuf32 k32;
++	struct msm_isp_qbuf_info k64;
++
++	BUILD_BUG_ON(sizeof(struct plane32) != 60);
++	BUILD_BUG_ON(sizeof(struct isp_qbuf32) != 80);
++	if (copy_from_user(&k32, up, sizeof(k32)))
++		return -EFAULT;
++
++	memset(&k64, 0, sizeof(k64));
++	k64.handle = k32.handle;
++	k64.buf_idx = k32.buf_idx;
++	k64.dirty_buf = k32.dirty_buf;
++	k64.buffer.index = k32.buffer.index;
++	k64.buffer.type = k32.buffer.type;
++	k64.buffer.bytesused = k32.buffer.bytesused;
++	k64.buffer.flags = k32.buffer.flags;
++	k64.buffer.field = k32.buffer.field;
++	k64.buffer.timestamp.tv_sec = k32.buffer.timestamp.tv_sec;
++	k64.buffer.timestamp.tv_usec = k32.buffer.timestamp.tv_usec;
++	k64.buffer.timecode = k32.buffer.timecode;
++	k64.buffer.sequence = k32.buffer.sequence;
++	k64.buffer.memory = k32.buffer.memory;
++	k64.buffer.length = k32.buffer.length;
++	k64.buffer.m.planes = (void __force *)get_planes32(&s,
++		k32.buffer.m, k32.buffer.length);
++
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++	return call64(file, VIDIOC_MSM_ISP_ENQUEUE_BUF, u64);
++}
++
++/* ---------------------------------------------------------------------- */
++/* Gerenciador de buffers                                                  */
++
++struct buf_mngr_info32 {
++	uint32_t session_id;
++	uint32_t stream_id;
++	uint32_t frame_id;
++	struct compat_timeval timestamp;
++	uint32_t index;
++};
++
++static void buf_mngr_to64(struct msm_buf_mngr_info *k64,
++	const struct buf_mngr_info32 *k32)
++{
++	memset(k64, 0, sizeof(*k64));
++	k64->session_id = k32->session_id;
++	k64->stream_id = k32->stream_id;
++	k64->frame_id = k32->frame_id;
++	k64->timestamp.tv_sec = k32->timestamp.tv_sec;
++	k64->timestamp.tv_usec = k32->timestamp.tv_usec;
++	k64->index = k32->index;
++}
++
++static noinline long buf_mngr32(struct file *file, unsigned int cmd,
++	void __user *up)
++{
++	struct msm_buf_mngr_info __user *u64;
++	struct scratch s = { 0 };
++	struct buf_mngr_info32 k32;
++	struct msm_buf_mngr_info k64;
++	unsigned int cmd64;
++	long rc;
++
++	BUILD_BUG_ON(sizeof(struct buf_mngr_info32) != 24);
++	if (copy_from_user(&k32, up, sizeof(k32)))
++		return -EFAULT;
++
++	/* os cinco comandos levam a mesma estrutura: só o tamanho muda */
++	cmd64 = _IOC(_IOC_DIR(cmd), _IOC_TYPE(cmd), _IOC_NR(cmd),
++		sizeof(struct msm_buf_mngr_info));
++	buf_mngr_to64(&k64, &k32);
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++
++	rc = call64(file, cmd64, u64);
++	if (rc < 0)
++		return rc;
++
++	if (copy_from_user(&k64, u64, sizeof(k64)))
++		return -EFAULT;
++	k32.index = k64.index;
++	return copy_to_user(up, &k32, sizeof(k32)) ? -EFAULT : rc;
++}
++
++/* ---------------------------------------------------------------------- */
++/* CPP (redução de ruído, escala e rotação)                                */
++
++struct cpp_ioctl32 {
++	uint32_t id;
++	uint32_t len;
++	int32_t trans_code;
++	compat_uptr_t ioctl_ptr;
++};
++
++struct cpp_frame32 {
++	int32_t frame_id;
++	struct compat_timeval timestamp;
++	uint32_t inst_id;
++	uint32_t identity;
++	uint32_t client_id;
++	uint32_t frame_type;
++	uint32_t num_strips;
++	compat_uptr_t strip_info;
++	uint32_t msg_len;
++	compat_uptr_t cpp_cmd_msg;
++	int src_fd;
++	int dst_fd;
++	compat_uptr_t src_ion_handle;
++	compat_uptr_t dest_ion_handle;
++	struct compat_timeval in_time;
++	struct compat_timeval out_time;
++	compat_uptr_t cookie;
++	compat_uptr_t status;
++	int32_t duplicate_output;
++	uint32_t duplicate_identity;
++	struct msm_cpp_buffer_info_t input_buffer_info;
++	struct msm_cpp_buffer_info_t output_buffer_info[2];
++};
++
++struct cpp_hw_info32 {
++	uint32_t cpp_hw_version;
++	uint32_t cpp_hw_caps;
++	compat_ulong_t freq_tbl[MAX_FREQ_TBL];
++	uint32_t freq_tbl_count;
++};
++
++struct cpp_stream_buff32 {
++	uint32_t identity;
++	uint32_t num_buffs;
++	compat_uptr_t buffer_info;
++};
++
++struct cpp_queue_buf32 {
++	struct buf_mngr_info32 buff_mgr_info;
++	uint8_t is_buf_dirty;
++};
++
++struct cpp_clock32 {
++	compat_long_t clock_rate;
++	uint32_t pad;
++	uint64_t avg;
++	uint64_t inst;
++};
++
++/* mesma estrutura de pproc/cpp/msm_cpp.h, que não pode ser incluído aqui */
++struct cpp_clock64 {
++	long clock_rate;
++	uint64_t avg;
++	uint64_t inst;
++};
++
++static void cpp_frame_to64(struct msm_cpp_frame_info_t *k64,
++	const struct cpp_frame32 *k32)
++{
++	memset(k64, 0, sizeof(*k64));
++	k64->frame_id = k32->frame_id;
++	k64->timestamp.tv_sec = k32->timestamp.tv_sec;
++	k64->timestamp.tv_usec = k32->timestamp.tv_usec;
++	k64->inst_id = k32->inst_id;
++	k64->identity = k32->identity;
++	k64->client_id = k32->client_id;
++	k64->frame_type = k32->frame_type;
++	k64->num_strips = k32->num_strips;
++	k64->strip_info = compat_ptr(k32->strip_info);
++	k64->msg_len = k32->msg_len;
++	k64->cpp_cmd_msg = compat_ptr(k32->cpp_cmd_msg);
++	k64->src_fd = k32->src_fd;
++	k64->dst_fd = k32->dst_fd;
++	k64->in_time.tv_sec = k32->in_time.tv_sec;
++	k64->in_time.tv_usec = k32->in_time.tv_usec;
++	k64->out_time.tv_sec = k32->out_time.tv_sec;
++	k64->out_time.tv_usec = k32->out_time.tv_usec;
++	k64->cookie = compat_ptr(k32->cookie);
++	k64->status = compat_ptr(k32->status);
++	k64->duplicate_output = k32->duplicate_output;
++	k64->duplicate_identity = k32->duplicate_identity;
++	k64->input_buffer_info = k32->input_buffer_info;
++	k64->output_buffer_info[0] = k32->output_buffer_info[0];
++	k64->output_buffer_info[1] = k32->output_buffer_info[1];
++}
++
++static void cpp_frame_to32(struct cpp_frame32 *k32,
++	const struct msm_cpp_frame_info_t *k64)
++{
++	/* cpp_cmd_msg volta como endereço do kernel: não serve ao programa */
++	memset(k32, 0, sizeof(*k32));
++	k32->frame_id = k64->frame_id;
++	k32->timestamp.tv_sec = k64->timestamp.tv_sec;
++	k32->timestamp.tv_usec = k64->timestamp.tv_usec;
++	k32->inst_id = k64->inst_id;
++	k32->identity = k64->identity;
++	k32->client_id = k64->client_id;
++	k32->frame_type = k64->frame_type;
++	k32->num_strips = k64->num_strips;
++	k32->strip_info = ptr_to_compat((void __user *)k64->strip_info);
++	k32->msg_len = k64->msg_len;
++	k32->src_fd = k64->src_fd;
++	k32->dst_fd = k64->dst_fd;
++	k32->in_time.tv_sec = k64->in_time.tv_sec;
++	k32->in_time.tv_usec = k64->in_time.tv_usec;
++	k32->out_time.tv_sec = k64->out_time.tv_sec;
++	k32->out_time.tv_usec = k64->out_time.tv_usec;
++	k32->cookie = ptr_to_compat((void __user *)k64->cookie);
++	k32->status = ptr_to_compat((void __user *)k64->status);
++	k32->duplicate_output = k64->duplicate_output;
++	k32->duplicate_identity = k64->duplicate_identity;
++	k32->input_buffer_info = k64->input_buffer_info;
++	k32->output_buffer_info[0] = k64->output_buffer_info[0];
++	k32->output_buffer_info[1] = k64->output_buffer_info[1];
++}
++
++/* converte o que vai para o driver; *data64 recebe o endereço convertido */
++static noinline int cpp_payload_to64(struct scratch *s, unsigned int nr,
++	uint32_t *len, void __user *data32, void __user **data64)
++{
++	switch (nr) {
++	case 0:		/* VIDIOC_MSM_CPP_CFG */
++	case 17: {	/* VIDIOC_MSM_CPP_POP_STREAM_BUFFER */
++		struct cpp_frame32 f32;
++		struct msm_cpp_frame_info_t f64;
++
++		BUILD_BUG_ON(sizeof(struct cpp_frame32) != 152);
++		if (copy_from_user(&f32, data32, sizeof(f32)))
++			return -EFAULT;
++		cpp_frame_to64(&f64, &f32);
++		*data64 = scratch_put(s, &f64, sizeof(f64));
++		break;
++	}
++
++	case 1:		/* VIDIOC_MSM_CPP_GET_EVENTPAYLOAD */
++	case 2:		/* VIDIOC_MSM_CPP_GET_INST_INFO */
++		*data64 = scratch_get(s, sizeof(struct msm_cpp_frame_info_t));
++		break;
++
++	case 4:		/* VIDIOC_MSM_CPP_GET_HW_INFO */
++		BUILD_BUG_ON(sizeof(struct cpp_hw_info32) != 52);
++		*data64 = scratch_get(s, sizeof(struct cpp_hw_info));
++		break;
++
++	case 6:		/* VIDIOC_MSM_CPP_ENQUEUE_STREAM_BUFF_INFO */
++	case 15: {	/* VIDIOC_MSM_CPP_APPEND_STREAM_BUFF_INFO */
++		struct cpp_stream_buff32 b32;
++		struct msm_cpp_stream_buff_info_t b64;
++
++		BUILD_BUG_ON(sizeof(b32) != 12);
++		if (*len != sizeof(b32))
++			return -EINVAL;
++		if (copy_from_user(&b32, data32, sizeof(b32)))
++			return -EFAULT;
++		memset(&b64, 0, sizeof(b64));
++		b64.identity = b32.identity;
++		b64.num_buffs = b32.num_buffs;
++		b64.buffer_info = compat_ptr(b32.buffer_info);
++		*len = sizeof(b64);
++		*data64 = scratch_put(s, &b64, sizeof(b64));
++		break;
++	}
++
++	case 14: {	/* VIDIOC_MSM_CPP_QUEUE_BUF */
++		struct cpp_queue_buf32 q32;
++		struct msm_pproc_queue_buf_info q64;
++
++		BUILD_BUG_ON(sizeof(q32) != 28);
++		if (copy_from_user(&q32, data32, sizeof(q32)))
++			return -EFAULT;
++		memset(&q64, 0, sizeof(q64));
++		buf_mngr_to64(&q64.buff_mgr_info, &q32.buff_mgr_info);
++		q64.is_buf_dirty = q32.is_buf_dirty;
++		*data64 = scratch_put(s, &q64, sizeof(q64));
++		break;
++	}
++
++	case 16: {	/* VIDIOC_MSM_CPP_SET_CLOCK */
++		struct cpp_clock32 c32;
++		struct cpp_clock64 c64;
++
++		BUILD_BUG_ON(sizeof(c32) != 24);
++		if (*len != sizeof(c32))
++			return -EINVAL;
++		if (copy_from_user(&c32, data32, sizeof(c32)))
++			return -EFAULT;
++		c64.clock_rate = c32.clock_rate;
++		c64.avg = c32.avg;
++		c64.inst = c32.inst;
++		*len = sizeof(c64);
++		*data64 = scratch_put(s, &c64, sizeof(c64));
++		break;
++	}
++
++	default:
++		/* nome do firmware, identidade: iguais nos dois lados */
++		*data64 = data32;
++		return 0;
++	}
++	return *data64 ? 0 : -EFAULT;
++}
++
++/* converte o que o driver devolveu */
++static noinline int cpp_payload_to32(unsigned int nr, void __user *data32,
++	void __user *data64)
++{
++	switch (nr) {
++	case 1:		/* VIDIOC_MSM_CPP_GET_EVENTPAYLOAD */
++	case 2: {	/* VIDIOC_MSM_CPP_GET_INST_INFO */
++		struct cpp_frame32 f32;
++		struct msm_cpp_frame_info_t f64;
++
++		if (copy_from_user(&f64, data64, sizeof(f64)))
++			return -EFAULT;
++		cpp_frame_to32(&f32, &f64);
++		return copy_to_user(data32, &f32, sizeof(f32)) ? -EFAULT : 0;
++	}
++
++	case 4: {	/* VIDIOC_MSM_CPP_GET_HW_INFO */
++		struct cpp_hw_info32 h32;
++		struct cpp_hw_info h64;
++		int i;
++
++		if (copy_from_user(&h64, data64, sizeof(h64)))
++			return -EFAULT;
++		h32.cpp_hw_version = h64.cpp_hw_version;
++		h32.cpp_hw_caps = h64.cpp_hw_caps;
++		for (i = 0; i < MAX_FREQ_TBL; i++)
++			h32.freq_tbl[i] = h64.freq_tbl[i];
++		h32.freq_tbl_count = h64.freq_tbl_count;
++		return copy_to_user(data32, &h32, sizeof(h32)) ? -EFAULT : 0;
++	}
++	}
++	return 0;
++}
++
++static noinline long cpp_ioctl32(struct file *file, unsigned int cmd,
++	void __user *up)
++{
++	struct cpp_ioctl32 __user *u32 = up;
++	struct msm_camera_v4l2_ioctl_t __user *u64;
++	unsigned int nr = _IOC_NR(cmd) - BASE_VIDIOC_PRIVATE;
++	struct scratch s = { 0 };
++	struct cpp_ioctl32 k32;
++	struct msm_camera_v4l2_ioctl_t k64;
++	void __user *data32, *data64 = NULL;
++	unsigned int cmd64;
++	long rc;
++
++	BUILD_BUG_ON(sizeof(struct cpp_ioctl32) != 16);
++	if (copy_from_user(&k32, u32, sizeof(k32)))
++		return -EFAULT;
++	if (!k32.ioctl_ptr)
++		return -EINVAL;
++
++	data32 = compat_ptr(k32.ioctl_ptr);
++	memset(&k64, 0, sizeof(k64));
++	k64.id = k32.id;
++	k64.len = k32.len;
++	k64.trans_code = k32.trans_code;
++	rc = cpp_payload_to64(&s, nr, &k64.len, data32, &data64);
++	if (rc < 0)
++		return rc;
++	k64.ioctl_ptr = data64;
++
++	u64 = scratch_put(&s, &k64, sizeof(k64));
++	if (!u64)
++		return -EFAULT;
++
++	cmd64 = _IOC(_IOC_DIR(cmd), _IOC_TYPE(cmd), _IOC_NR(cmd),
++		sizeof(struct msm_camera_v4l2_ioctl_t));
++	rc = call64(file, cmd64, u64);
++	if (rc < 0)
++		return rc;
++
++	if (copy_in_user(&u32->trans_code, &u64->trans_code,
++		sizeof(u32->trans_code)))
++		return -EFAULT;
++	return cpp_payload_to32(nr, data32, data64) ? -EFAULT : rc;
++}
++
++/* ---------------------------------------------------------------------- */
++
++long msm_camera_compat_ioctl32(struct file *file, unsigned int cmd,
++	unsigned long arg)
++{
++	struct v4l2_subdev *sd = vdev_to_v4l2_subdev(video_devdata(file));
++	void __user *up = compat_ptr(arg);
++	uint32_t cfgtype = ~0U;
++	long rc;
++
++	if (debug && _IOC_SIZE(cmd) >= sizeof(cfgtype) &&
++		get_user(cfgtype, (uint32_t __user *)up))
++		cfgtype = ~0U;
++
++	/* ISP e CPP usam os mesmos números que os outros: vêm primeiro */
++	switch (sd->entity.group_id) {
++	case MSM_CAMERA_SUBDEV_VFE:
++		if (cmd == VIDIOC_MSM_VFE_REG_CFG32)
++			rc = vfe_reg_cfg32(file, up);
++		else if (cmd == VIDIOC_MSM_ISP_ENQUEUE_BUF32)
++			rc = isp_enqueue_buf32(file, up);
++		else
++			rc = call64(file, cmd, up);
++		break;
++
++	case MSM_CAMERA_SUBDEV_CPP:
++		if (_IOC_SIZE(cmd) == sizeof(struct cpp_ioctl32) &&
++			_IOC_NR(cmd) >= BASE_VIDIOC_PRIVATE)
++			rc = cpp_ioctl32(file, cmd, up);
++		else
++			rc = call64(file, cmd, up);
++		break;
++
++	case MSM_CAMERA_SUBDEV_BUF_MNGR:
++		if (_IOC_SIZE(cmd) == sizeof(struct buf_mngr_info32))
++			rc = buf_mngr32(file, cmd, up);
++		else
++			rc = call64(file, cmd, up);
++		break;
++
++	default:
++		switch (cmd) {
++		case VIDIOC_MSM_SENSOR_CFG32:
++			rc = sensor_cfg32(file, up);
++			break;
++		case VIDIOC_MSM_SENSOR_INIT_CFG32:
++			rc = sensor_init_cfg32(file, up);
++			break;
++		case VIDIOC_MSM_CSIPHY_IO_CFG32:
++			rc = csiphy_cfg32(file, up);
++			break;
++		case VIDIOC_MSM_CSID_IO_CFG32:
++			rc = csid_cfg32(file, up);
++			break;
++		case VIDIOC_MSM_ACTUATOR_CFG32:
++			rc = actuator_cfg32(file, up);
++			break;
++		case VIDIOC_MSM_EEPROM_CFG:
++			rc = eeprom_cfg32(file, up);
++			break;
++		default:
++			rc = call64(file, cmd, up);
++			break;
++		}
++		break;
++	}
++
++	if (debug)
++		pr_info("%s grupo %u cmd PRIV+%d (%u bytes) tipo %d = %ld\n",
++			sd->name, sd->entity.group_id,
++			_IOC_NR(cmd) - BASE_VIDIOC_PRIVATE, _IOC_SIZE(cmd),
++			cfgtype, rc);
++	else if (rc < 0 && rc != -EAGAIN)
++		pr_err_ratelimited("%s: cmd PRIV+%d (%u bytes) falhou: %ld\n",
++			sd->name, _IOC_NR(cmd) - BASE_VIDIOC_PRIVATE,
++			_IOC_SIZE(cmd), rc);
++	return rc;
++}
++EXPORT_SYMBOL(msm_camera_compat_ioctl32);
+diff --git a/drivers/media/platform/msm/camera_v2_o7/msm_sd.h b/drivers/media/platform/msm/camera_v2_o7/msm_sd.h
+index 7c1519dd..a043ccea 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/msm_sd.h
++++ b/drivers/media/platform/msm/camera_v2_o7/msm_sd.h
+@@ -83,4 +83,10 @@ struct v4l2_subdev *msm_sd_get_subdev(struct v4l2_subdev *sd,
+ 	const char *get_name);
+ void msm_sd_put_subdev(struct v4l2_subdev *sd, struct v4l2_subdev *put);
+ 
++#ifdef CONFIG_COMPAT
++/* msm_compat32.c: comandos vindos das bibliotecas de 32 bits */
++long msm_camera_compat_ioctl32(struct file *file, unsigned int cmd,
++	unsigned long arg);
++#endif
++
+ #endif /*_MSM_SD_H */
+diff --git a/drivers/media/platform/msm/camera_v2_o7/msm_vb2/msm_vb2.c b/drivers/media/platform/msm/camera_v2_o7/msm_vb2/msm_vb2.c
+index 6e9336a2..e4b6f3d7 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/msm_vb2/msm_vb2.c
++++ b/drivers/media/platform/msm/camera_v2_o7/msm_vb2/msm_vb2.c
+@@ -269,8 +269,8 @@ static int msm_vb2_buf_done(struct vb2_buffer *vb, int session_id,
+ 				break;
+ 		}
+ 		if (vb2_buf != vb) {
+-			pr_err("%s:%d VB buffer is INVALID vb=%x, ses_id=%d, str_id=%d\n",
+-				__func__, __LINE__, (unsigned int)vb,
++			pr_err("%s:%d VB buffer is INVALID vb=%p, ses_id=%d, str_id=%d\n",
++				__func__, __LINE__, vb,
+ 				session_id, stream_id);
+ 			rc = -EINVAL;
+ 			goto out;
+diff --git a/drivers/media/platform/msm/camera_v2_o7/pproc/cpp/msm_cpp.c b/drivers/media/platform/msm/camera_v2_o7/pproc/cpp/msm_cpp.c
+index f33e2eeb..62a8c2e2 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/pproc/cpp/msm_cpp.c
++++ b/drivers/media/platform/msm/camera_v2_o7/pproc/cpp/msm_cpp.c
+@@ -30,7 +30,9 @@
+ #include <linux/msm_iommu_domains.h>
+ #include <linux/clk/msm-clk.h>
+ #include <linux/qcom_iommu.h>
++#ifdef CONFIG_ARM
+ #include <mach/vreg.h>
++#endif
+ #include <media/msm_isp.h>
+ #include <media/v4l2-event.h>
+ #include <media/v4l2-ioctl.h>
+@@ -80,7 +82,7 @@ static int msm_cpp_buffer_ops(struct cpp_device *cpp_dev,
+ #if CONFIG_MSM_CPP_DBG
+ #define CPP_DBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CPP_DBG(fmt, args...) pr_debug(fmt, ##args)
++#define CPP_DBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ #define CPP_LOW(fmt, args...) do { \
+@@ -1189,6 +1191,7 @@ static int msm_cpp_notify_frame_done(struct cpp_device *cpp_dev)
+ 				rc = -EINVAL;
+ 			}
+ 		}
++		memset(&v4l2_evt, 0, sizeof(v4l2_evt));
+ 		v4l2_evt.id = processed_frame->inst_id;
+ 		v4l2_evt.type = V4L2_EVENT_CPP_FRAME_DONE;
+ 		v4l2_event_queue(cpp_dev->msm_sd.sd.devnode, &v4l2_evt);
+@@ -1709,8 +1712,10 @@ long msm_cpp_subdev_ioctl(struct v4l2_subdev *sd,
+ 		CPP_DBG("VIDIOC_MSM_CPP_DEQUEUE_STREAM_BUFF_INFO\n");
+ 
+ 		if ((ioctl_ptr->len == 0) ||
+-		    (ioctl_ptr->len > sizeof(uint32_t)))
++		    (ioctl_ptr->len > sizeof(uint32_t))) {
++			mutex_unlock(&cpp_dev->mutex);
+ 			return -EINVAL;
++		}
+ 
+ 		rc = (copy_from_user(&identity,
+ 				(void __user *)ioctl_ptr->ioctl_ptr,
+@@ -2034,7 +2039,7 @@ static int msm_cpp_get_clk_info(struct cpp_device *cpp_dev,
+ 		return rc;
+ 	}
+ 	for (i = 0; i < count; i++) {
+-		cpp_clk_info[i].clk_rate = (rates[i] == 0) ? -1 : rates[i];
++		cpp_clk_info[i].clk_rate = (rates[i] == 0) ? (long)-1 : rates[i];
+ 		CPP_DBG("clk_rate[%d] = %ld\n", i, cpp_clk_info[i].clk_rate);
+ 	}
+ 	cpp_dev->num_clk = count;
+@@ -2154,6 +2159,9 @@ static int cpp_probe(struct platform_device *pdev)
+ 	msm_cpp_v4l2_subdev_fops.owner = v4l2_subdev_fops.owner;
+ 	msm_cpp_v4l2_subdev_fops.open = v4l2_subdev_fops.open;
+ 	msm_cpp_v4l2_subdev_fops.unlocked_ioctl = msm_cpp_subdev_fops_ioctl;
++#ifdef CONFIG_COMPAT
++	msm_cpp_v4l2_subdev_fops.compat_ioctl32 = msm_camera_compat_ioctl32;
++#endif
+ 	msm_cpp_v4l2_subdev_fops.release = v4l2_subdev_fops.release;
+ 	msm_cpp_v4l2_subdev_fops.poll = v4l2_subdev_fops.poll;
+ 
+diff --git a/drivers/media/platform/msm/camera_v2_o7/pproc/vpe/msm_vpe.c b/drivers/media/platform/msm/camera_v2_o7/pproc/vpe/msm_vpe.c
+index e261370e..8b7494de 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/pproc/vpe/msm_vpe.c
++++ b/drivers/media/platform/msm/camera_v2_o7/pproc/vpe/msm_vpe.c
+@@ -57,7 +57,7 @@ static void vpe_mem_dump(const char * const name, const void * const addr,
+ 	p_str = line_str;
+ 	for (i = 0; i < size/4; i++) {
+ 		if (i % 4 == 0) {
+-			snprintf(p_str, 12, "%08x: ", (u32) p);
++			snprintf(p_str, 12, "%08x: ", (u32)(unsigned long) p);
+ 			p_str += 10;
+ 		}
+ 		data = *p++;
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/actuator/msm_actuator.c b/drivers/media/platform/msm/camera_v2_o7/sensor/actuator/msm_actuator.c
+index da36fec9..267a60d1 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/actuator/msm_actuator.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/actuator/msm_actuator.c
+@@ -23,7 +23,7 @@ DEFINE_MSM_MUTEX(msm_actuator_mutex);
+ #ifdef MSM_ACUTUATOR_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) pr_debug(fmt, ##args)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ #define LENS_POSITION_CENTER_10BIT    500
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/cci/Makefile b/drivers/media/platform/msm/camera_v2_o7/sensor/cci/Makefile
+index 6cabc9cd..742eb682 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/cci/Makefile
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/cci/Makefile
+@@ -1,3 +1,4 @@
+ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7
+ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/sensor/io
+ obj-$(CONFIG_MSM_CCI) += msm_cci.o
++CFLAGS_msm_cci.o += -DCAM_DBG_LEVEL=2
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/cci/msm_cci.c b/drivers/media/platform/msm/camera_v2_o7/sensor/cci/msm_cci.c
+index 1ae0d32b..cc3019c4 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/cci/msm_cci.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/cci/msm_cci.c
+@@ -36,9 +36,9 @@
+ 
+ #undef CDBG
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+-#define CDBG(fmt, args...) pr_debug(fmt, ##args)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do {} while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ /* Max bytes that can be read per CCI read transaction */
+@@ -1220,7 +1220,7 @@ static int msm_cci_get_clk_info(struct cci_device *cci_dev,
+ 		return rc;
+ 	}
+ 	for (i = 0; i < count; i++) {
+-		cci_clk_info[i].clk_rate = (rates[i] == 0) ? -1 : rates[i];
++		cci_clk_info[i].clk_rate = (rates[i] == 0) ? (long)-1 : rates[i];
+ 		CDBG("%s: clk_rate[%d] = %ld\n", __func__, i,
+ 			cci_clk_info[i].clk_rate);
+ 	}
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/csid/msm_csid.c b/drivers/media/platform/msm/camera_v2_o7/sensor/csid/msm_csid.c
+index 4be76b94..7f44e0a0 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/csid/msm_csid.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/csid/msm_csid.c
+@@ -46,7 +46,7 @@
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ static struct msm_cam_clk_info csid_clk_info[CSID_NUM_CLK_MAX];
+ static struct msm_cam_clk_info csid_clk_src_info[CSID_NUM_CLK_MAX];
+@@ -624,7 +624,7 @@ static int msm_csid_get_clk_info(struct csid_device *csid_dev,
+ 		return rc;
+ 	}
+ 	for (i = 0; i < count; i++) {
+-		csid_clk_info[i].clk_rate = (rates[i] == 0) ? -1 : rates[i];
++		csid_clk_info[i].clk_rate = (rates[i] == 0) ? (long)-1 : rates[i];
+ 		CDBG("%s: clk_rate[%d] = %ld\n", __func__, i,
+ 			csid_clk_info[i].clk_rate);
+ 	}
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/csiphy/msm_csiphy.c b/drivers/media/platform/msm/camera_v2_o7/sensor/csiphy/msm_csiphy.c
+index 4b4960a8..ea3a8f25 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/csiphy/msm_csiphy.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/csiphy/msm_csiphy.c
+@@ -17,7 +17,9 @@
+ #include <linux/module.h>
+ #include <linux/irqreturn.h>
+ #include <soc/qcom/socinfo.h>
++#ifdef CONFIG_ARM
+ #include <mach/vreg.h>
++#endif
+ #include "msm_csiphy.h"
+ #include "msm_sd.h"
+ #include "msm_camera_io_util.h"
+@@ -45,7 +47,7 @@
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ static struct msm_cam_clk_info csiphy_clk_info[CSIPHY_NUM_CLK_MAX];
+ uint32_t is_3_1_rev3 = 0;
+@@ -781,7 +783,7 @@ static int msm_csiphy_get_clk_info(struct csiphy_device *csiphy_dev,
+ 		return rc;
+ 	}
+ 	for (i = 0; i < count; i++) {
+-		csiphy_clk_info[i].clk_rate = (rates[i] == 0) ? -1 : rates[i];
++		csiphy_clk_info[i].clk_rate = (rates[i] == 0) ? (long)-1 : rates[i];
+ 		CDBG("%s: clk_rate[%d] = %ld\n", __func__, i,
+ 			csiphy_clk_info[i].clk_rate);
+ 	}
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/eeprom/msm_eeprom.c b/drivers/media/platform/msm/camera_v2_o7/sensor/eeprom/msm_eeprom.c
+index edacc0e6..8d3e01ce 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/eeprom/msm_eeprom.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/eeprom/msm_eeprom.c
+@@ -23,7 +23,7 @@
+ #ifdef MSM_EEPROM_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) pr_debug(fmt, ##args)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ #if defined(CONFIG_SEC_XCOVER3_PROJECT)
+@@ -245,7 +245,7 @@ static int read_eeprom_memory(struct msm_eeprom_ctrl_t *e_ctrl,
+   */
+ static int msm_eeprom_verify_sum(const char *mem, uint32_t size, uint32_t sum)
+ {
+-	uint32_t crc = ~0UL;
++	uint32_t crc = ~0U;
+ 
+ 	/* check overflow */
+ 	if (size > crc - sizeof(uint32_t))
+@@ -423,7 +423,7 @@ static int eeprom_config_read_data(struct msm_eeprom_ctrl_t *e_ctrl,
+ 	rc = e_ctrl->i2c_client.i2c_func_tbl->i2c_read_seq(
+ 			&(e_ctrl->i2c_client), cdata->cfg.read_data.addr,
+ 			buf, cdata->cfg.read_data.num_bytes);
+-	CDBG("%s:  read data, rc addr = 0x%p %d %d\n", __func__, (void*)cdata->cfg.read_data.addr, cdata->cfg.read_data.num_bytes, rc);
++	CDBG("%s:  read data, rc addr = 0x%x %d %d\n", __func__, cdata->cfg.read_data.addr, cdata->cfg.read_data.num_bytes, rc);
+ 	if (rc < 0) {
+ 		pr_err("%s: failed to read data, rc %d\n", __func__, rc);
+ 		goto POWER_DOWN;
+@@ -453,7 +453,7 @@ static int eeprom_config_read_compressed_data(struct msm_eeprom_ctrl_t *e_ctrl,
+ 
+ 	uint8_t *buf_comp = NULL;
+ 	uint8_t *buf_decomp = NULL;
+-	uint32_t decomp_size;
++	size_t decomp_size;
+ 
+ 	pr_err("%s: address (0x%x) comp_size (%d) after decomp (%d)", __func__,
+    cdata->cfg.read_data.addr,
+@@ -531,8 +531,8 @@ static int eeprom_config_write_data(struct msm_eeprom_ctrl_t *e_ctrl,
+ 	bool down;
+ 	void *work_mem = NULL;
+   uint8_t *compressed_buf = NULL;
+-	uint32_t compressed_size = 0;
+-  uint32_t crc = ~0UL;
++	size_t compressed_size = 0;
++  uint32_t crc = ~0U;
+ 
+ 	pr_warn("%s: compress ? %d size %d", __func__,
+ 		cdata->cfg.write_data.compress, cdata->cfg.write_data.num_bytes);
+@@ -571,8 +571,13 @@ static int eeprom_config_write_data(struct msm_eeprom_ctrl_t *e_ctrl,
+     crc = crc32_le(crc, compressed_buf, compressed_size);
+     crc = ~crc;
+ 
+-		pr_err("%s: compressed size %d, crc=0x%0X", __func__, compressed_size, crc);
+-		*cdata->cfg.write_data.write_size = compressed_size + 4;  //  include CRC size
++		pr_err("%s: compressed size %zu, crc=0x%0X", __func__, compressed_size, crc);
++		//  include CRC size
++		if (put_user(compressed_size + 4,
++				(uint32_t __user *)cdata->cfg.write_data.write_size)) {
++			rc = -EFAULT;
++			goto FREE;
++		}
+   }
+ 	rc = msm_eeprom_power_up(e_ctrl, &down);
+ 	if (rc < 0) {
+@@ -1267,7 +1272,7 @@ static int msm_eeprom_i2c_probe(struct i2c_client *client,
+ 	}
+ 	e_ctrl->eeprom_v4l2_subdev_ops = &msm_eeprom_subdev_ops;
+ 	e_ctrl->eeprom_mutex = &msm_eeprom_mutex;
+-	CDBG("%s client = %x\n", __func__, (unsigned int)client);
++	CDBG("%s client = %p\n", __func__, client);
+ 	e_ctrl->eboard_info = kzalloc(sizeof(
+ 		struct msm_eeprom_board_info), GFP_KERNEL);
+ 	if (!e_ctrl->eboard_info) {
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/eeprom/msm_otp.c b/drivers/media/platform/msm/camera_v2_o7/sensor/eeprom/msm_otp.c
+index e1d93b8b..c87cfeab 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/eeprom/msm_otp.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/eeprom/msm_otp.c
+@@ -30,7 +30,7 @@
+ #ifdef MSM_EEPROM_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) pr_debug(fmt, ##args)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ #undef EEPROM_MMAP_DEBUG
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/adp1660.c b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/adp1660.c
+index f57843c6..ca4065c6 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/adp1660.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/adp1660.c
+@@ -21,7 +21,7 @@
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ static struct msm_led_flash_ctrl_t fctrl;
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/bd7710.c b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/bd7710.c
+index 4e18537f..ab556e1e 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/bd7710.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/bd7710.c
+@@ -21,7 +21,7 @@
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ static struct msm_led_flash_ctrl_t fctrl;
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/lm3642.c b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/lm3642.c
+index 9a323705..8a0ac50d 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/lm3642.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/lm3642.c
+@@ -12,7 +12,9 @@
+  */
+ #include <linux/module.h>
+ #include <linux/export.h>
++#ifdef CONFIG_ARM
+ #include <mach/gpiomux.h>
++#endif
+ #include "msm_camera_io_util.h"
+ #include "msm_led_flash.h"
+ 
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_flash.c b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_flash.c
+index 86058a9c..f22b8f27 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_flash.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_flash.c
+@@ -21,7 +21,7 @@
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ static long msm_led_flash_subdev_ioctl(struct v4l2_subdev *sd,
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_i2c_trigger.c b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_i2c_trigger.c
+index f374ce63..6cac9625 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_i2c_trigger.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_i2c_trigger.c
+@@ -13,7 +13,9 @@
+ 
+ #define pr_fmt(fmt) "%s:%d " fmt, __func__, __LINE__
+ 
++#ifdef CONFIG_ARM
+ #include <mach/gpiomux.h>
++#endif
+ #include <linux/module.h>
+ #include "msm_led_flash.h"
+ #include "msm_camera_io_util.h"
+@@ -30,7 +32,7 @@
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ int32_t msm_led_i2c_trigger_get_subdev_id(struct msm_led_flash_ctrl_t *fctrl,
+@@ -140,6 +142,7 @@ int msm_flash_led_init(struct msm_led_flash_ctrl_t *fctrl)
+ 	flashdata = fctrl->flashdata;
+ 	power_info = &flashdata->power_info;
+         fctrl->led_state = MSM_CAMERA_LED_RELEASE;
++#ifdef CONFIG_ARM
+ 	if (power_info->gpio_conf->cam_gpiomux_conf_tbl != NULL) {
+ 		pr_err("%s:%d mux install\n", __func__, __LINE__);
+ 		msm_gpiomux_install(
+@@ -147,6 +150,7 @@ int msm_flash_led_init(struct msm_led_flash_ctrl_t *fctrl)
+ 			power_info->gpio_conf->cam_gpiomux_conf_tbl,
+ 			power_info->gpio_conf->cam_gpiomux_conf_tbl_size);
+ 	}
++#endif
+ 
+ 	/* CCI Init */
+ 	if (fctrl->flash_device_type == MSM_CAMERA_PLATFORM_DEVICE) {
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_trigger.c b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_trigger.c
+index fb1f1f96..5f20b2ae 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_trigger.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/flash/msm_led_trigger.c
+@@ -36,7 +36,7 @@
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ extern int32_t msm_led_torch_create_classdev(
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/gc0339.c b/drivers/media/platform/msm/camera_v2_o7/sensor/gc0339.c
+index bada8365..edd63ec9 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/gc0339.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/gc0339.c
+@@ -10,7 +10,9 @@
+  * GNU General Public License for more details.
+  *
+  */
++#ifdef CONFIG_ARM
+ #include <mach/gpiomux.h>
++#endif
+ #include "msm_sensor.h"
+ #include "msm_cci.h"
+ #include "msm_camera_io_util.h"
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/io/Makefile b/drivers/media/platform/msm/camera_v2_o7/sensor/io/Makefile
+index 4ce878b4..7bed5390 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/io/Makefile
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/io/Makefile
+@@ -2,3 +2,5 @@ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/
+ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/sensor
+ ccflags-y += -Idrivers/media/platform/msm/camera_v2_o7/sensor/cci
+ obj-$(CONFIG_MSMB_CAMERA)   += msm_camera_io_util.o msm_camera_cci_i2c.o msm_camera_qup_i2c.o msm_camera_i2c_mux.o msm_camera_spi.o msm_camera_dt_util.o
++CFLAGS_msm_camera_io_util.o += -DCAM_DBG_LEVEL=2
++CFLAGS_msm_camera_cci_i2c.o += -DCAM_DBG_LEVEL=2
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_cci_i2c.c b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_cci_i2c.c
+index 9d5fc620..a7ec9ad0 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_cci_i2c.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_cci_i2c.c
+@@ -16,10 +16,10 @@
+ 
+ #undef CDBG
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+-#define CDBG(fmt, args...) pr_debug(fmt, ##args)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #define S_I2C_DBG(fmt, args...) pr_debug(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #define S_I2C_DBG(fmt, args...) do { } while (0)
+ #endif
+ 
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_dt_util.c b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_dt_util.c
+index e9313adc..fd80bfb6 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_dt_util.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_dt_util.c
+@@ -10,7 +10,9 @@
+  * GNU General Public License for more details.
+  */
+ 
++#ifdef CONFIG_ARM
+ #include <mach/gpiomux.h>
++#endif
+ #include "msm_camera_dt_util.h"
+ #include "msm_camera_io_util.h"
+ #include "msm_camera_i2c_mux.h"
+@@ -23,7 +25,7 @@
+ #ifdef CONFIG_MSM_CAMERA_DT_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ int msm_camera_fill_vreg_params(struct camera_vreg_t *cam_vreg,
+@@ -1372,6 +1374,7 @@ int msm_camera_power_up(struct msm_camera_power_ctrl_t *ctrl,
+ 			sensor_i2c_client);
+ 		return -EINVAL;
+ 	}
++#ifdef CONFIG_ARM
+ 	if (ctrl->gpio_conf->cam_gpiomux_conf_tbl != NULL) {
+ 		pr_err("%s:%d mux install\n", __func__, __LINE__);
+ 		msm_gpiomux_install(
+@@ -1379,6 +1382,7 @@ int msm_camera_power_up(struct msm_camera_power_ctrl_t *ctrl,
+ 			ctrl->gpio_conf->cam_gpiomux_conf_tbl,
+ 			ctrl->gpio_conf->cam_gpiomux_conf_tbl_size);
+ 	}
++#endif
+ 	ret = msm_camera_pinctrl_init(ctrl);
+ 	if (ret < 0) {
+ 		pr_err("%s:%d Initialization of pinctrl failed\n",
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_i2c_mux.c b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_i2c_mux.c
+index cd2af2c2..36ae466a 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_i2c_mux.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_i2c_mux.c
+@@ -14,10 +14,11 @@
+ #include <linux/clk.h>
+ #include <linux/io.h>
+ #include <linux/module.h>
+-#include <mach/board.h>
+-#include <mach/camera.h>
++#include <linux/platform_device.h>
++#include "msm_camera_io_util.h"
+ #include "msm_camera_i2c_mux.h"
+ 
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ /* TODO move this somewhere else */
+ #define MSM_I2C_MUX_DRV_NAME "msm_cam_i2c_mux"
+ static int msm_i2c_mux_config(struct i2c_mux_device *mux_device, uint8_t *mode)
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_io_util.c b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_io_util.c
+index e2792e46..d5829a09 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_io_util.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_io_util.c
+@@ -17,7 +17,9 @@
+ #include <linux/io.h>
+ #include <linux/err.h>
+ #include "../../include/soc/qcom/camera2.h"
++#ifdef CONFIG_ARM
+ #include <mach/gpiomux.h>
++#endif
+ #include <linux/msm-bus.h>
+ #include "msm_camera_io_util.h"
+ 
+@@ -26,9 +28,9 @@
+ 
+ #undef CDBG
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+-#define CDBG(fmt, args...) pr_debug(fmt, ##args)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ #ifdef CONFIG_MFD_RT5033_RESET_WA
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_io_util.h b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_io_util.h
+index 04d34092..5adee801 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_io_util.h
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_io_util.h
+@@ -13,11 +13,21 @@
+ #ifndef __MSM_CAMERA_IO_UTIL_H
+ #define __MSM_CAMERA_IO_UTIL_H
+ 
++#include <linux/clk.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/gpio.h>
+ #include "../../include/soc/qcom/camera2.h"
+ #include "../../include/media/msm_cam_sensor.h"
+ 
++#ifndef CONFIG_ARM
++/* no arm de 32 bits esta estrutura vem de mach/board.h */
++struct msm_gpio_set_tbl {
++	unsigned gpio;
++	unsigned long flags;
++	uint32_t delay;
++};
++#endif
++
+ #define NO_SET_RATE -1
+ #define INIT_RATE -2
+ 
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_qup_i2c.c b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_qup_i2c.c
+index cd9c2d48..6c8a876f 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_qup_i2c.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/io/msm_camera_qup_i2c.c
+@@ -15,10 +15,10 @@
+ 
+ #undef CDBG
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+-#define CDBG(fmt, args...) pr_debug(fmt, ##args)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #define S_I2C_DBG(fmt, args...) pr_debug(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #define S_I2C_DBG(fmt, args...) do { } while (0)
+ #endif
+ 
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor.c b/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor.c
+index 0c493fe3..464461c5 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor.c
+@@ -9,14 +9,18 @@
+  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  * GNU General Public License for more details.
+  */
++#ifdef CONFIG_ARM
+ #include <mach/gpiomux.h>
++#endif
+ #include "msm_sensor.h"
+ #include "msm_sd.h"
+ #include "camera.h"
+ #include "msm_cci.h"
+ #include "msm_camera_io_util.h"
+ #include "msm_camera_i2c_mux.h"
++#ifdef CONFIG_ARM
+ #include <mach/rpm-regulator.h>
++#endif
+ #include <linux/regulator/rpm-smd-regulator.h>
+ #include <linux/regulator/consumer.h>
+ 
+@@ -25,7 +29,7 @@
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ 
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor_driver.c b/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor_driver.c
+index 9c89023f..b5303d85 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor_driver.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor_driver.c
+@@ -49,7 +49,7 @@ static int table_size;
+ #ifdef MSM_SENSOR_DRIVER_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) pr_debug(fmt, ##args)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ #define SENSOR_MAX_MOUNTANGLE (360)
+diff --git a/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor_init.c b/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor_init.c
+index b7d2e6ab..6d16c79e 100644
+--- a/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor_init.c
++++ b/drivers/media/platform/msm/camera_v2_o7/sensor/msm_sensor_init.c
+@@ -13,7 +13,9 @@
+ #define pr_fmt(fmt) "MSM-SENSOR-INIT %s:%d " fmt "\n", __func__, __LINE__
+ 
+ /* Header files */
++#ifdef CONFIG_ARM
+ #include <mach/gpiomux.h>
++#endif
+ #include "msm_sensor_init.h"
+ #include "msm_sensor_driver.h"
+ #include "msm_sensor.h"
+@@ -25,7 +27,7 @@
+ #ifdef CONFIG_MSMB_CAMERA_DEBUG
+ #define CDBG(fmt, args...) pr_err(fmt, ##args)
+ #else
+-#define CDBG(fmt, args...) do { } while (0)
++#define CDBG(fmt, args...) cam_dbg(fmt, ##args)
+ #endif
+ 
+ struct class *camera_class = NULL;
+diff --git a/include/media/msm_cam_sensor.h b/include/media/msm_cam_sensor.h
+index 44bc1862..b543e26f 100644
+--- a/include/media/msm_cam_sensor.h
++++ b/include/media/msm_cam_sensor.h
+@@ -738,99 +738,6 @@ struct msm_eeprom_cfg_data {
+ 	} cfg;
+ };
+ 
+-#ifdef CONFIG_COMPAT
+-struct msm_sensor_power_setting32 {
+-	enum msm_sensor_power_seq_type_t seq_type;
+-	uint16_t seq_val;
+-	compat_uint_t config_val;
+-	uint16_t delay;
+-	compat_uptr_t data[10];
+-};
+-
+-struct msm_sensor_power_setting_array32 {
+-	struct msm_sensor_power_setting32 power_setting_a[MAX_POWER_CONFIG];
+-	compat_uptr_t power_setting;
+-	uint16_t size;
+-	struct msm_sensor_power_setting32
+-		power_down_setting_a[MAX_POWER_CONFIG];
+-	compat_uptr_t power_down_setting;
+-	uint16_t size_down;
+-};
+-
+-struct msm_camera_sensor_slave_info32 {
+-	char sensor_name[32];
+-	char eeprom_name[32];
+-	char actuator_name[32];
+-	char ois_name[32];
+-	char flash_name[32];
+-	enum msm_sensor_camera_id_t camera_id;
+-	uint16_t slave_addr;
+-	enum i2c_freq_mode_t i2c_freq_mode;
+-	enum msm_camera_i2c_reg_addr_type addr_type;
+-	struct msm_sensor_id_info_t sensor_id_info;
+-	struct msm_sensor_power_setting_array32 power_setting_array;
+-	uint8_t  is_init_params_valid;
+-	struct msm_sensor_init_params sensor_init_params;
+-	uint8_t is_flash_supported;
+-	enum msm_sensor_output_format_t output_format;
+-};
+-
+-struct msm_camera_csid_lut_params32 {
+-	uint8_t num_cid;
+-	struct msm_camera_csid_vc_cfg vc_cfg_a[MAX_CID];
+-	compat_uptr_t vc_cfg[MAX_CID];
+-};
+-
+-struct msm_camera_csid_params32 {
+-	uint8_t lane_cnt;
+-	uint16_t lane_assign;
+-	uint8_t phy_sel;
+-	uint32_t csi_clk;
+-	struct msm_camera_csid_lut_params32 lut_params;
+-};
+-
+-struct msm_camera_csi2_params32 {
+-	struct msm_camera_csid_params32 csid_params;
+-	struct msm_camera_csiphy_params csiphy_params;
+-	uint8_t csi_clk_scale_enable;
+-};
+-
+-struct csid_cfg_data32 {
+-	enum csid_cfg_type_t cfgtype;
+-	union {
+-		uint32_t csid_version;
+-		compat_uptr_t csid_params;
+-	} cfg;
+-};
+-
+-struct eeprom_read_t32 {
+-	compat_uptr_t dbuffer;
+-	uint32_t num_bytes;
+-};
+-
+-struct eeprom_write_t32 {
+-	compat_uptr_t dbuffer;
+-	uint32_t num_bytes;
+-};
+-
+-struct msm_eeprom_cfg_data32 {
+-	enum eeprom_cfg_type_t cfgtype;
+-	uint8_t is_supported;
+-	union {
+-		char eeprom_name[MAX_EEPROM_NAME];
+-		struct eeprom_get_t get_data;
+-		struct eeprom_read_t32 read_data;
+-		struct eeprom_write_t32 write_data;
+-	} cfg;
+-};
+-
+-struct msm_camera_i2c_seq_reg_setting32 {
+-	compat_uptr_t reg_setting;
+-	uint16_t size;
+-	enum msm_camera_i2c_reg_addr_type addr_type;
+-	uint16_t delay;
+-};
+-#endif
+ 
+ enum msm_sensor_cfg_type_t {
+ 	CFG_SET_SLAVE_INFO,
+diff --git a/include/media/msmb_isp.h b/include/media/msmb_isp.h
+index de942b87..50d4a562 100644
+--- a/include/media/msmb_isp.h
++++ b/include/media/msmb_isp.h
+@@ -442,19 +442,6 @@ struct msm_isp_event_data {
+ 	} u; /* union can have max 52 bytes */
+ 	uint32_t is_skip_pproc;
+ };
+-#ifdef CONFIG_COMPAT
+-struct msm_isp_event_data32 {
+-	struct compat_timeval timestamp;
+-	struct compat_timeval mono_timestamp;
+-	enum msm_vfe_input_src input_intf;
+-	uint32_t frame_id;
+-	union {
+-		struct msm_isp_stats_event stats;
+-		struct msm_isp_buf_event buf_done;
+-		struct msm_isp_error_info error_info;
+-	} u;
+-};
+-#endif
+ #define V4L2_PIX_FMT_QBGGR8  v4l2_fourcc('Q', 'B', 'G', '8')
+ #define V4L2_PIX_FMT_QGBRG8  v4l2_fourcc('Q', 'G', 'B', '8')
+ #define V4L2_PIX_FMT_QGRBG8  v4l2_fourcc('Q', 'G', 'R', '8')
+@@ -518,11 +505,6 @@ struct msm_isp_event_data32 {
+ #define VIDIOC_MSM_VFE_REG_LIST_CFG \
+ 	_IOWR('V', BASE_VIDIOC_PRIVATE+14, struct msm_vfe_cfg_cmd_list)
+ 
+-#ifdef CONFIG_COMPAT
+-#define VIDIOC_MSM_ISP_BUF_DONE \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE+21, struct msm_isp_event_data32)
+-#else
+ #define VIDIOC_MSM_ISP_BUF_DONE \
+ 	_IOWR('V', BASE_VIDIOC_PRIVATE+21, struct msm_isp_event_data)
+-#endif
+ #endif /* __MSMB_ISP__ */
+diff --git a/include/media/msmb_pproc.h b/include/media/msmb_pproc.h
+index ac50b51f..d2a1b8c8 100644
+--- a/include/media/msmb_pproc.h
++++ b/include/media/msmb_pproc.h
+@@ -259,104 +259,5 @@ struct msm_camera_v4l2_ioctl_t {
+ 	void __user *ioctl_ptr;
+ };
+ 
+-#ifdef CONFIG_COMPAT
+-struct msm_cpp_frame_info32_t {
+-	int32_t frame_id;
+-	struct compat_timeval timestamp;
+-	uint32_t inst_id;
+-	uint32_t identity;
+-	uint32_t client_id;
+-	enum msm_cpp_frame_type frame_type;
+-	uint32_t num_strips;
+-	compat_caddr_t strip_info;
+-	uint32_t msg_len;
+-	compat_uint_t cpp_cmd_msg;
+-	int src_fd;
+-	int dst_fd;
+-	struct compat_timeval in_time, out_time;
+-	compat_caddr_t cookie;
+-	compat_int_t status;
+-	int32_t duplicate_output;
+-	uint32_t duplicate_identity;
+-	struct msm_cpp_buffer_info_t input_buffer_info;
+-	struct msm_cpp_buffer_info_t output_buffer_info[2];
+-	struct msm_cpp_buffer_info_t tnr_scratch_buffer_info[2];
+-};
+-
+-struct msm_cpp_stream_buff_info32_t {
+-	uint32_t identity;
+-	uint32_t num_buffs;
+-	compat_caddr_t buffer_info;
+-};
+-
+-struct msm_pproc_queue_buf_info32_t {
+-	struct msm_buf_mngr_info32_t buff_mgr_info;
+-	uint8_t is_buf_dirty;
+-};
+-
+-#define VIDIOC_MSM_CPP_CFG32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_GET_EVENTPAYLOAD32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 1, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_GET_INST_INFO32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 2, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_LOAD_FIRMWARE32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 3, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_GET_HW_INFO32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 4, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_FLUSH_QUEUE32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 5, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_ENQUEUE_STREAM_BUFF_INFO32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 6, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_DEQUEUE_STREAM_BUFF_INFO32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 7, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_VPE_CFG32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 8, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_VPE_TRANSACTION_SETUP32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 9, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_VPE_GET_EVENTPAYLOAD32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 10, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_VPE_GET_INST_INFO32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 11, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_VPE_ENQUEUE_STREAM_BUFF_INFO32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 12, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_VPE_DEQUEUE_STREAM_BUFF_INFO32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 13, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_QUEUE_BUF32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 14, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_SET_CLOCK32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 16, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_POP_STREAM_BUFFER32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 17, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_IOMMU_ATTACH32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 18, struct msm_camera_v4l2_ioctl32_t)
+-
+-#define VIDIOC_MSM_CPP_IOMMU_DETACH32 \
+-	_IOWR('V', BASE_VIDIOC_PRIVATE + 19, struct msm_camera_v4l2_ioctl32_t)
+-
+-struct msm_camera_v4l2_ioctl32_t {
+-	uint32_t id;
+-	uint32_t len;
+-	int32_t trans_code;
+-	compat_caddr_t ioctl_ptr;
+-};
+-#endif
+ 
+ #endif /* __MSMB_PPROC_H */
+diff --git a/include/uapi/media/msmb_generic_buf_mgr.h b/include/uapi/media/msmb_generic_buf_mgr.h
+index 506c6d60..a88b6959 100644
+--- a/include/uapi/media/msmb_generic_buf_mgr.h
++++ b/include/uapi/media/msmb_generic_buf_mgr.h
+@@ -27,6 +27,7 @@ struct v4l2_subdev *msm_buf_mngr_get_subdev(void);
+ 	_IOWR('V', BASE_VIDIOC_PRIVATE + 37, struct msm_buf_mngr_info)
+ 
+ #ifdef CONFIG_COMPAT
++#include <linux/compat.h>
+ struct msm_buf_mngr_info32_t {
+ 	uint32_t session_id;
+ 	uint32_t stream_id;
+-- 
+2.53.0
+
