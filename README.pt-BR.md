@@ -56,6 +56,13 @@ As imagens prontas ficam nas versões (Releases), fora do histórico do git. Par
 - `lk2nd-msm8916.img`
 - `teste-arm64.img`: lk2nd nos primeiros 512 KB, seguido do boot do Android com o kernel arm64
 
+## Colaboradores
+
+| Quem | Papel |
+|---|---|
+| [@AzeiteBR12](https://github.com/AzeiteBR12) | ideia, decisões, testes no aparelho e manutenção |
+| [Claude](https://github.com/claude), da Anthropic | código, diagnóstico e documentação |
+
 ## Autoria e créditos
 
 O código e os textos deste repositório foram escritos pelo **Claude**, da Anthropic, a pedido e com testes no aparelho feitos por quem mantém o repositório.

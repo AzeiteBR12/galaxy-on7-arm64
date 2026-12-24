@@ -58,6 +58,13 @@ Prebuilt images are in the Releases, outside the git history. To rebuild them, p
 - `lk2nd-msm8916.img`
 - `teste-arm64.img`: lk2nd in the first 512 KB, followed by the Android boot image with the arm64 kernel
 
+## Contributors
+
+| Who | Role |
+|---|---|
+| [@AzeiteBR12](https://github.com/AzeiteBR12) | idea, decisions, on-device testing and maintenance |
+| [Claude](https://github.com/claude), by Anthropic | code, diagnostics and documentation |
+
 ## Authorship and credits
 
 The code and texts in this repository were written by **Claude**, by Anthropic, at the request of the repository's maintainer, who tested them on the device.
