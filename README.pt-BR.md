@@ -4,7 +4,7 @@
 
 Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 410), com um Android 10 híbrido: o sistema continua em 32 bits e gasta pouca RAM, e os apps que só existem em arm64 também abrem.
 
-> **Cuidado:** estes scripts gravam partições e foram testados em um único aparelho, com LineageOS 17.1 não oficial e bootloader G600FYVJU1BPL3. Um erro pode deixar o celular sem ligar. Guarde cópias de `boot` e `recovery` antes de começar.
+> **Cuidado:** estes scripts gravam partições e foram testados em um único aparelho, com a [LineageOS 17.1 não oficial de creeperxyz86](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta) e bootloader G600FYVJU1BPL3. Um erro pode deixar o celular sem ligar. Guarde cópias de `boot` e `recovery` antes de começar.
 
 ## O que funciona
 
@@ -17,6 +17,16 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 | Câmera: foto frontal, flash e vídeo | ainda não testado |
 | Lanterna | acende na hora, com o módulo `on7_lanterna` |
 | Câmera que às vezes não abria depois de ligar | consertada pelo mesmo módulo |
+
+## Versões em uso no aparelho de testes
+
+| Parte | Versão |
+|---|---|
+| ROM | [lineage-17.1-20261019-UNOFFICIAL-o7prolte](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta), de [creeperxyz86](https://github.com/creeperxyz86) |
+| `boot` | `boot-camera.img`, da [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) |
+| `recovery` | `recovery-twrp64.img`, da v1.0 |
+| Peças de 64 bits do Android | `on7-hibrido-v3.zip`, da v1.0; só serve para essa ROM |
+| Módulos do Magisk | `on7_ram` 1 e `on7_lanterna` 2 |
 
 ## Documentação
 
@@ -51,6 +61,8 @@ GCC64=/caminho/do/gcc ./mk.sh -j4 Image.gz
 
 As bibliotecas da câmera e o driver de vídeo de 64 bits são da Samsung e da Qualcomm e não têm licença para redistribuição. As bibliotecas já vêm na ROM; o driver é baixado por `hibrido.sh`.
 
+A ROM também fica de fora: baixe-a da [página de creeperxyz86](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta).
+
 As imagens prontas ficam nas versões (Releases), fora do histórico do git. Para remontá-las, coloque em `imagens/`:
 
 - `boot-original.img` e `recovery-original.img`
@@ -70,6 +82,7 @@ O código e os textos deste repositório foram escritos pelo **Claude**, da Anth
 
 O projeto só existe por causa do trabalho destes grupos:
 
+- [creeperxyz86](https://github.com/creeperxyz86): a ROM [lineage-17.1-20261019-UNOFFICIAL-o7prolte](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta), usada em todos os testes
 - [Galaxy-MSM8916](https://github.com/Galaxy-MSM8916/android_kernel_samsung_msm8916): base do kernel, com código da Samsung, da Qualcomm e do Linux
 - [lk2nd](https://github.com/msm8916-mainline/lk2nd): carregador que permite ligar um kernel de 64 bits
 - [LineageOS](https://github.com/LineageOS), [Asus-MSM8916](https://github.com/Asus-MSM8916) e [TheMuppets](https://github.com/TheMuppets): sistema e peças de 64 bits

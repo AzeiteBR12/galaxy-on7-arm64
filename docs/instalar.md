@@ -1,6 +1,6 @@
 # Instalar
 
-Só para o SM-G600FY com bootloader G600FYVJU1BPL3 e LineageOS 17.1 não oficial de 19/10/2026. As imagens estão na página de versões (Releases), com as somas em `SHA256SUMS`.
+Só para o SM-G600FY com bootloader G600FYVJU1BPL3 e a ROM [lineage-17.1-20261019-UNOFFICIAL-o7prolte](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta), de creeperxyz86. As imagens estão na página de versões (Releases), com as somas em `SHA256SUMS`.
 
 1. Guarde cópias das suas partições `boot` e `recovery` fora do celular.
 2. Copie a imagem e `imagens/grava.sh` para o celular.

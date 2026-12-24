@@ -4,7 +4,7 @@
 
 A 64-bit kernel for the Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 410), with a hybrid Android 10: the system stays 32-bit and uses little RAM, while arm64-only apps also run.
 
-> **Warning:** these scripts write to partitions and were tested on a single device, running unofficial LineageOS 17.1 with bootloader G600FYVJU1BPL3. A mistake can leave the phone unable to boot. Back up `boot` and `recovery` before you start.
+> **Warning:** these scripts write to partitions and were tested on a single device, running [creeperxyz86's unofficial LineageOS 17.1](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta) with bootloader G600FYVJU1BPL3. A mistake can leave the phone unable to boot. Back up `boot` and `recovery` before you start.
 
 ## What works
 
@@ -17,6 +17,16 @@ A 64-bit kernel for the Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 41
 | Camera: front photos, flash and video | not tested yet |
 | Torch | turns on instantly with the `on7_lanterna` module |
 | Camera sometimes refusing to open after boot | repaired by the same module |
+
+## Versions on the test device
+
+| Part | Version |
+|---|---|
+| ROM | [lineage-17.1-20261019-UNOFFICIAL-o7prolte](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta) by [creeperxyz86](https://github.com/creeperxyz86) |
+| `boot` | `boot-camera.img` from [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) |
+| `recovery` | `recovery-twrp64.img` from v1.0 |
+| 64-bit Android parts | `on7-hibrido-v3.zip` from v1.0; it only fits this ROM |
+| Magisk modules | `on7_ram` 1 and `on7_lanterna` 2 |
 
 ## Documentation
 
@@ -53,6 +63,8 @@ GCC64=/path/to/gcc ./mk.sh -j4 Image.gz
 
 The camera libraries and the 64-bit graphics driver belong to Samsung and Qualcomm and carry no redistribution licence. The libraries already ship with the ROM; `hibrido.sh` downloads the driver.
 
+The ROM is not included either: get it from [creeperxyz86's page](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta).
+
 Prebuilt images are in the Releases, outside the git history. To rebuild them, place these in `imagens/`:
 
 - `boot-original.img` and `recovery-original.img`
@@ -72,6 +84,7 @@ The code and texts in this repository were written by **Claude**, by Anthropic, 
 
 The project only exists thanks to the work of:
 
+- [creeperxyz86](https://github.com/creeperxyz86): the [lineage-17.1-20261019-UNOFFICIAL-o7prolte](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta) ROM, used in every test
 - [Galaxy-MSM8916](https://github.com/Galaxy-MSM8916/android_kernel_samsung_msm8916): kernel base, with code from Samsung, Qualcomm and Linux
 - [lk2nd](https://github.com/msm8916-mainline/lk2nd): the bootloader that makes a 64-bit kernel bootable
 - [LineageOS](https://github.com/LineageOS), [Asus-MSM8916](https://github.com/Asus-MSM8916) and [TheMuppets](https://github.com/TheMuppets): system and 64-bit parts
