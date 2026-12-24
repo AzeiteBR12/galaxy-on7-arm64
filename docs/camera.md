@@ -73,4 +73,8 @@ Falhas de conversão aparecem no `dmesg` com o prefixo `cam_compat32:`.
 
 ## Resultado
 
-No kernel antigo de 32 bits, a câmera quase nunca abria e raramente tirava foto. No primeiro teste em 64 bits, abriu nas 4 tentativas e salvou uma foto completa de 4128x3096, sem falha de conversão. A falha ao ligar, descrita acima, apareceu dois reinícios depois e foi corrigida no módulo. Foto frontal, flash, vídeo e uso prolongado ainda não foram testados.
+No kernel antigo de 32 bits, a câmera quase nunca abria e raramente tirava foto. No primeiro teste em 64 bits, abriu nas 4 tentativas e salvou uma foto completa de 4128x3096, sem falha de conversão. A falha ao ligar, descrita acima, apareceu dois reinícios depois e foi corrigida no módulo.
+
+Depois passaram também o flash, duas fotos frontais de 2576x1932 e um vídeo de 24 segundos em 1920x1080, com som, 30 quadros por segundo e nenhuma interrupção. A foto dentro de outros apps e o uso prolongado ainda não foram testados.
+
+Detalhe conhecido: o tempo de exposição e o ISO gravados nos dados da foto vêm errados. A imagem não é afetada.
