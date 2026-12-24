@@ -8,9 +8,27 @@ Os scripts de `celular/` vão em `/data/adb/service.d/`, com permissão 755. O M
 | `on7-bloco.sh` | bloco de leitura do armazenamento em 512 KB |
 | `on7-saude.sh` | avisa por notificação se o chip de armazenamento piorar |
 | `no-autostart.sh` | impede que os apps iniciem sozinhos, menos os da lista `LIVRES`, que você preenche |
-| `on7-bt-midia.sh` | modelo: evita que o Bluetooth abra um app de música quando o celular liga; ainda não conferido em um reinício |
+| `on7-pasta-ram.sh` | modelo: mantém na RAM uma pasta que um app regrava sem parar |
 
 O Magisk roda esses arquivos com o busybox, em que `pidof` e `tune2fs` se comportam de outro jeito. Por isso alguns trocam para `/system/bin/sh` logo no início.
+
+## Uma pasta na RAM
+
+Um app de música regravava o arquivo da fila inteiro a cada 3 segundos. O `medidas/rastreia.sh` mostrou qual era, e o `on7-pasta-ram.sh` resolveu:
+
+| Com a música tocando | Antes | Depois |
+|---|---|---|
+| Gravado no armazenamento pelo app | 2 GB por hora | 0,007 GB por hora |
+
+O script põe um `tmpfs` de até 24 MB sobre a pasta antes de o app abrir. A cada 30 minutos, e quando o celular é desligado normalmente, ele copia para o armazenamento só o que mudou. Se o aparelho apagar de repente, a pasta volta ao que era na última cópia.
+
+O acesso à pasta original precisa ser isolado com `mount --make-private`. Sem isso, o `tmpfs` cobre também esse acesso, e as cópias se perdem.
+
+A cópia periódica e a do desligamento foram testadas em uma pasta falsa; com o app real, foi medida a gravação durante 3 minutos e meio de música.
+
+## O que não funcionou
+
+Esconder o `MediaBrowserService` de um app de música enquanto o celular liga evita que o Bluetooth o abra, mas quebra o app se alguém apertar play no fone nesse intervalo. O script que fazia isso foi retirado. Em apps cujo botão de mídia não depende desse serviço, ele pode ser desativado com `pm disable`.
 
 ## Por que 512 KB
 

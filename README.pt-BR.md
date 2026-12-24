@@ -32,7 +32,7 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 - `twrp64/`: imagem de teste que escolhe entre Android e TWRP pelo Volume+
 - `hibrido/`: scripts que somam as peças de 64 bits ao Android; as peças estão no pacote da versão
 - `modulos/`: módulos do Magisk para a lanterna e para liberar RAM
-- `celular/`: scripts de `/data/adb/service.d`: ZRAM, bloco de leitura, início automático e aviso de desgaste do armazenamento
+- `celular/`: scripts de `/data/adb/service.d`: ZRAM, bloco de leitura, início automático, pasta na RAM e aviso de desgaste do armazenamento
 - `medidas/`: ferramentas para medir a leitura do armazenamento
 
 ## Compilar o kernel

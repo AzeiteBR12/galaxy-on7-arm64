@@ -34,7 +34,7 @@ The guides and code comments are in Brazilian Portuguese:
 - `twrp64/`: test image that chooses between Android and TWRP with Volume Up
 - `hibrido/`: scripts that add the 64-bit parts to Android; the parts are in the release package
 - `modulos/`: Magisk modules for the torch and for freeing RAM
-- `celular/`: `/data/adb/service.d` scripts: ZRAM, read-ahead, app autostart and storage wear alerts
+- `celular/`: `/data/adb/service.d` scripts: ZRAM, read-ahead, app autostart, folder in RAM and storage wear alerts
 - `medidas/`: tools to measure storage reads and writes
 
 ## Building the kernel
