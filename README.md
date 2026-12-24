@@ -17,6 +17,7 @@ A 64-bit kernel for the Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 41
 | Camera: front photos, flash and video | not tested yet |
 | Torch | turns on instantly with the `on7_lanterna` module |
 | Camera sometimes refusing to open after boot | repaired by the same module |
+| Wi-Fi dropping at half signal | optional fix: holds longer and comes back faster with the `on7_wifi` module |
 
 ## Versions on the test device
 
@@ -26,7 +27,7 @@ A 64-bit kernel for the Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 41
 | `boot` | `boot-camera.img` from [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) |
 | `recovery` | `recovery-twrp64.img` from v1.0 |
 | 64-bit Android parts | `on7-hibrido-v3.zip` from v1.0; it only fits this ROM |
-| Magisk modules | `on7_ram` 1 and `on7_lanterna` 2 |
+| Magisk modules | `on7_ram` 1 and `on7_lanterna` 2; optional: `on7_wifi` 1 |
 
 ## Documentation
 
@@ -44,9 +45,9 @@ The guides and code comments are in Brazilian Portuguese:
 - `camera/`: swaps the kernel in the image, collects diagnostics and analyses the libraries
 - `twrp64/`: test image that chooses between Android and TWRP with Volume Up
 - `hibrido/`: scripts that add the 64-bit parts to Android; the parts are in the release package
-- `modulos/`: Magisk modules for the camera, the torch and for freeing RAM
+- `modulos/`: Magisk modules for the camera, the torch, Wi-Fi and for freeing RAM
 - `celular/`: `/data/adb/service.d` scripts: ZRAM, read-ahead, app autostart, folder in RAM and storage wear alerts
-- `medidas/`: tools to measure storage reads and writes
+- `medidas/`: tools to measure storage reads and writes, and Wi-Fi response
 
 ## Building the kernel
 

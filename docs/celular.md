@@ -26,6 +26,31 @@ O acesso à pasta original precisa ser isolado com `mount --make-private`. Sem i
 
 A cópia periódica e a do desligamento foram testadas em uma pasta falsa; com o app real, foi medida a gravação durante 3 minutos e meio de música.
 
+## Wi-Fi com sinal fraco (opcional)
+
+**Este ajuste não é obrigatório.** É uma questão de preferência: nada no projeto depende dele, e sem ele o Wi-Fi funciona como na ROM. Só vale a pena se o seu cai com sinal fraco.
+
+O Wi-Fi caía com metade do sinal, quando ainda dava para usar. O `medidas/wifi-gravador.sh` mostrou duas causas:
+
+1. O Android desliga a rede se o roteador deixa de responder a 5 perguntas seguidas, o que leva menos de 4 segundos (`IpReachabilityMonitor`).
+2. Abaixo de -76 dBm, o rádio passa a procurar outros roteadores, e o atual se perde logo em seguida.
+
+O módulo `on7_wifi` corrige as duas. Foram três voltas pela casa até um ponto de sinal ruim, somando um ajuste de cada vez:
+
+| Ajustes | Conectado abaixo de -76 dBm | Sem Wi-Fi depois da queda |
+|---|---|---|
+| só o `wifi_score_params` | 5 s | 24 s |
+| + a demora do roteador não derruba a rede | 2 s | 12 s |
+| + busca por outros roteadores só abaixo de -90 dBm | 45 s | 5 s |
+
+Foi uma volta por etapa, então os tempos são uma indicação, não uma média. Os dados móveis estavam desligados; nesse caso o `wifi_score_params` não tem efeito.
+
+**O limite que sobra é do aparelho.** De -78 dBm para baixo, o roteador respondeu de 0 a 8% das vezes: o celular ainda o ouvia, mas o contrário não.
+
+**Com os dados móveis ligados**, o Android troca o Wi-Fi pelo 4G abaixo de -83 dBm, como no padrão. O módulo só encurta a previsão de sinal que ele usa para decidir, de 15 para 5 segundos.
+
+**Não use com vários roteadores ou repetidores de mesmo nome.** O celular demoraria a passar para o mais próximo.
+
 ## O que não funcionou
 
 Esconder o `MediaBrowserService` de um app de música enquanto o celular liga evita que o Bluetooth o abra, mas quebra o app se alguém apertar play no fone nesse intervalo. O script que fazia isso foi retirado. Em apps cujo botão de mídia não depende desse serviço, ele pode ser desativado com `pm disable`.
@@ -46,6 +71,7 @@ Teste com dois programas disputando o armazenamento (`medidas/disputa.sh`) e lei
 
 - **`on7_ram`**: esvazia a lista do PinnerService, que prendia cerca de 100 MB de RAM. O `system.prop` faz o Android compilar em modo leve os apps usados por outros. No microG, a leitura a cada abertura caiu de 115 para 48 MB.
 - **`on7_lanterna`**: acende a lanterna direto no LED e conserta a câmera que não abre. Repassa o resto à biblioteca original e, sem o driver da câmera no kernel, oferece só a lanterna. Veja [camera.md](camera.md). Para instalar, compile com `compila.sh` (ou use o pacote da versão), copie `camera.msm8916.so`, `module.prop`, `service.sh` e `instala.sh` para uma pasta do celular e rode `su -mm -c "sh /caminho/instala.sh"`. Funciona porque o SELinux desta ROM está em modo permissivo.
+- **`on7_wifi`** (opcional): segura o Wi-Fi com sinal fraco, como explicado acima. O instalador copia o arquivo de configuração do rádio que já está no celular e muda duas linhas; o original não é alterado. Para instalar, compile com `compila.sh` (ou use o pacote da versão), copie `radiocmd`, `module.prop`, `service.sh`, `uninstall.sh` e `instala.sh` para uma pasta do celular e rode `su -mm -c "sh /caminho/instala.sh"`. O Wi-Fi desliga e liga uma vez. Se trocar de ROM, instale de novo.
 
 ## Medidas
 

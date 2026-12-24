@@ -17,6 +17,7 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 | Câmera: foto frontal, flash e vídeo | ainda não testado |
 | Lanterna | acende na hora, com o módulo `on7_lanterna` |
 | Câmera que às vezes não abria depois de ligar | consertada pelo mesmo módulo |
+| Wi-Fi que caía com metade do sinal | ajuste opcional: aguenta mais tempo e volta mais rápido com o módulo `on7_wifi` |
 
 ## Versões em uso no aparelho de testes
 
@@ -26,7 +27,7 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 | `boot` | `boot-camera.img`, da [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) |
 | `recovery` | `recovery-twrp64.img`, da v1.0 |
 | Peças de 64 bits do Android | `on7-hibrido-v3.zip`, da v1.0; só serve para essa ROM |
-| Módulos do Magisk | `on7_ram` 1 e `on7_lanterna` 2 |
+| Módulos do Magisk | `on7_ram` 1 e `on7_lanterna` 2; opcional: `on7_wifi` 1 |
 
 ## Documentação
 
@@ -42,9 +43,9 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 - `camera/`: troca o kernel da imagem, colhe o diagnóstico e analisa as bibliotecas
 - `twrp64/`: imagem de teste que escolhe entre Android e TWRP pelo Volume+
 - `hibrido/`: scripts que somam as peças de 64 bits ao Android; as peças estão no pacote da versão
-- `modulos/`: módulos do Magisk para a câmera, a lanterna e para liberar RAM
+- `modulos/`: módulos do Magisk para a câmera, a lanterna, o Wi-Fi e para liberar RAM
 - `celular/`: scripts de `/data/adb/service.d`: ZRAM, bloco de leitura, início automático, pasta na RAM e aviso de desgaste do armazenamento
-- `medidas/`: ferramentas para medir a leitura do armazenamento
+- `medidas/`: ferramentas para medir a leitura do armazenamento e a resposta do Wi-Fi
 
 ## Compilar o kernel
 

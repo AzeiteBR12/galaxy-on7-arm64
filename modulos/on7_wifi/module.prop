@@ -1,0 +1,6 @@
+id=on7_wifi
+name=On7 Wi-Fi
+version=1
+versionCode=1
+author=on7
+description=Segura o Wi-Fi com sinal fraco: o rádio só procura outros roteadores abaixo de -90 dBm e o Android não derruba a rede por demora do roteador
