@@ -47,6 +47,21 @@ Mesmo com o kernel certo, em um de três reinícios a câmera traseira e a lante
 
 Não se sabe se esta era a causa das falhas no kernel antigo de 32 bits, mas o serviço é o mesmo e o sintoma também.
 
+## Foto que não chegava em outros apps
+
+**Sintoma.** Com a câmera traseira, em cena clara, o app pedia a foto e ficava esperando para sempre. O app de câmera da ROM funcionava.
+
+**Causa.** A maioria dos apps deixa o ZSL desligado, que é o padrão da ROM. Nesse modo, com o sensor a 30 quadros por segundo, o quadro da foto é captado, passa pelo VFE e pelo CPP sem erro, e a biblioteca fechada da câmera não o entrega. No escuro o sensor cai para uns 14 quadros por segundo, e a foto chega. O motivo dentro da biblioteca não foi encontrado, e não se sabe se com o kernel de 32 bits era igual.
+
+**Correção.** O módulo `on7_lanterna` 3 oferece o ZSL ligado quando o app lê os ajustes da câmera; quem o desliga de propósito, como o app de câmera ao filmar, é respeitado. Para fotos de 1920x1080 a memória reservada é quase a mesma. Para 12 MP, sobe para uns 150 MB, como no app de câmera.
+
+**Como reproduzir.** `modulos/on7_lanterna/testes/foto` tem um programa que pede uma foto como outro app pediria e descarta a imagem. A exposição mínima deixa o sensor a 30 quadros por segundo:
+
+```sh
+export CLASSPATH=/data/local/tmp/foto-teste.zip
+app_process /system/bin FotoTeste 0 1920x1080 640x360 off 2000 exposure-compensation=-12
+```
+
 ## Lanterna sem ligar a câmera
 
 A biblioteca original acende a lanterna ligando o sensor e o processador de imagem inteiros, que ficam trabalhando enquanto a luz está acesa. O módulo escreve direto no LED: o tempo até acender caiu de 3,3 s para 8 ms, e ela não depende mais do serviço da câmera.
@@ -75,6 +90,6 @@ Falhas de conversão aparecem no `dmesg` com o prefixo `cam_compat32:`.
 
 No kernel antigo de 32 bits, a câmera quase nunca abria e raramente tirava foto. No primeiro teste em 64 bits, abriu nas 4 tentativas e salvou uma foto completa de 4128x3096, sem falha de conversão. A falha ao ligar, descrita acima, apareceu dois reinícios depois e foi corrigida no módulo.
 
-Depois passaram também o flash, duas fotos frontais de 2576x1932 e um vídeo de 24 segundos em 1920x1080, com som, 30 quadros por segundo e nenhuma interrupção. A foto dentro de outros apps e o uso prolongado ainda não foram testados.
+Depois passaram também o flash, duas fotos frontais de 2576x1932 e um vídeo de 24 segundos em 1920x1080, com som, 30 quadros por segundo e nenhuma interrupção. A foto e o vídeo dentro de outro app passaram com o `on7_lanterna` 3. O uso prolongado ainda não foi testado.
 
 Detalhe conhecido: o tempo de exposição e o ISO gravados nos dados da foto vêm errados. A imagem não é afetada.

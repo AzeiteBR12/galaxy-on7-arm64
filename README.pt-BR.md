@@ -15,7 +15,7 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 | TWRP com kernel arm64 | funciona |
 | Câmera: fotos com a traseira e a frontal, flash | funciona |
 | Câmera: vídeo com som (1080p, 30 quadros por segundo, traseira) | funciona |
-| Câmera: foto dentro de outros apps | ainda não testado |
+| Câmera: foto e vídeo dentro de outros apps | funciona, com o módulo `on7_lanterna` 3 |
 | Lanterna | acende na hora, com o módulo `on7_lanterna` |
 | Câmera que às vezes não abria depois de ligar | consertada pelo mesmo módulo |
 | Wi-Fi que caía com metade do sinal | ajuste opcional: aguenta mais tempo e volta mais rápido com o módulo `on7_wifi` |
@@ -28,7 +28,7 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 | `boot` | `boot-camera.img`, da [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) |
 | `recovery` | `recovery-twrp64.img`, da v1.0 |
 | Peças de 64 bits do Android | `on7-hibrido-v3.zip`, da v1.0; só serve para essa ROM |
-| Módulos do Magisk | `on7_ram` 1 e `on7_lanterna` 2; opcional: `on7_wifi` 1 |
+| Módulos do Magisk | `on7_ram` 1 e `on7_lanterna` 3; opcional: `on7_wifi` 1 |
 
 ## Documentação
 

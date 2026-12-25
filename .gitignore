@@ -17,3 +17,6 @@ __pycache__/
 /medidas/carga
 /modulos/on7_lanterna/testes/prova
 /modulos/on7_wifi/radiocmd
+*.jar
+/modulos/on7_lanterna/testes/foto/classes/
+/modulos/on7_lanterna/testes/foto/falsas/

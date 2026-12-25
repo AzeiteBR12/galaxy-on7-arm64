@@ -3,7 +3,7 @@ void close(void){}
 void write(void){}
 void access(void){}
 void memcpy(void){}
-void strcmp(void){}
+void strcmp(void){} void strstr(void){}
 void getuid(void){}
 void usleep(void){}
 void clock_gettime(void){}

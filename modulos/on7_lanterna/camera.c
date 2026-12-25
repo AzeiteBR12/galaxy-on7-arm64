@@ -1,12 +1,14 @@
 /*
  * camera.msm8916.so (32 bits, HAL1) do Galaxy On7.
  *
- * Com o driver da câmera no kernel, repassa tudo à biblioteca original, com duas diferenças:
+ * Com o driver da câmera no kernel, repassa tudo à biblioteca original, com três diferenças:
  * - a lanterna acende o LED (SM5703) direto. A original liga o sensor e o processador de
  *   imagem inteiros só para isso: demora 3 s e gasta bateria enquanto a luz fica acesa;
  * - se a câmera se recusa a abrir, reinicia o serviço dela (qcamerasvr) e tenta de novo. Ao
  *   ligar o celular, esse serviço espera no máximo 500 ms pelo arquivo de cada sensor em /dev;
- *   se o Android demora mais, o sensor fica de fora até o serviço ser reiniciado.
+ *   se o Android demora mais, o sensor fica de fora até o serviço ser reiniciado;
+ * - oferece o ZSL ligado. Com ele desligado, que é o padrão da ROM e o que os apps em geral deixam,
+ *   a foto da câmera traseira nunca chega ao app se o sensor está a 30 quadros por segundo (cena clara).
  *
  * Sem o driver, oferece só a lanterna: apps recebem a recusa normal de câmera indisponível.
  */
@@ -15,7 +17,7 @@ extern int open(const char *, int, ...); extern int close(int); extern int write
 extern int access(const char *, int); extern u32 getuid(void); extern int usleep(u32);
 extern int clock_gettime(int, void *); extern int __system_property_set(const char *, const char *);
 extern void *dlopen(const char *, int); extern void *dlsym(void *, const char *);
-extern int strcmp(const char *, const char *);
+extern int strcmp(const char *, const char *); extern char *strstr(const char *, const char *);
 extern int __android_log_print(int, const char *, const char *, ...);
 #define LOG(...) __android_log_print(4, "On7Camera", __VA_ARGS__)
 #ifndef LED
@@ -37,14 +39,15 @@ struct modulo {
     int (*torch)(const char *, _Bool); int (*init)(void); int (*phys)(int, void **); int (*comb)(int, const void *);
     void (*dev_state)(unsigned long long); void *r[2];
 };
-struct ops { void *f[23]; };
+struct ops { void *f[23]; };                         /* ordem de camera_device_ops_t */
+enum { LE_PARAMS = 18 };
 struct disp { u32 tag, version; const void *module; u32 res[12]; int (*close)(void *); const struct ops *ops; void *priv; };
 _Static_assert(__builtin_offsetof(struct modulo, num) == 128 && sizeof(struct modulo) == 176, "camera_module_t");
 _Static_assert(__builtin_offsetof(struct disp, ops) == 64, "hw_device_t");
 
 static const struct cb *aviso;
 static struct modulo *orig;                          /* biblioteca original; nulo sem o driver */
-static struct { void *d; int (*fecha)(void *); } aberta[2];
+static struct { void *d; int (*fecha)(void *); const struct ops *ops; } aberta[2];
 static int acesa;
 
 static void avisa(int estado) { if (aviso && aviso->torch) aviso->torch(aviso, "0", estado); }
@@ -103,11 +106,26 @@ static int e_app(void) {
 }
 
 /* ---- câmera de verdade ---- */
+/* O app recebe "zsl=on", muda o que quiser e devolve tudo em set_parameters. Quem não quer ZSL,
+   como o app da câmera ao filmar, desliga por conta própria e é respeitado. */
+static char *liga_zsl(char *p) {
+    char *z = p;
+    if (!p || strstr(p, "recording-hint=true")) return p;
+    while ((z = strstr(z, "zsl=off")) && z != p && z[-1] != ';') z++;   /* a chave inteira, não o fim de outra */
+    if (!z || (z[7] && z[7] != ';')) return p;
+    for (z += 5, z[0] = 'n', z++; (z[0] = z[1]); z++);                  /* "off" vira "on" no mesmo espaço */
+    return p;
+}
+static char *le_ajustes(void *d) {
+    for (int i = 0; i < 2; i++) if (aberta[i].d == d) return liga_zsl(((char *(*)(void *))aberta[i].ops->f[LE_PARAMS])(d));
+    return 0;
+}
 static int fecha(void *d) {
     for (int i = 0; i < 2; i++) {
         if (aberta[i].d != d) continue;
         int (*f)(void *) = aberta[i].fecha;
         ((struct disp *)d)->close = f;
+        ((struct disp *)d)->ops = aberta[i].ops;     /* a original libera também esta tabela */
         int r = f(d);                                /* a original libera a memória de d */
         aberta[i].d = 0;
         if (i == 0) avisa(APAGADA);
@@ -155,7 +173,9 @@ static int abre(const void *m, const char *id, void **d) {
     if (p) primeira = 0;
     if (!r) {
         struct disp *x = *d;
-        aberta[n].fecha = x->close; aberta[n].d = x; x->close = fecha;
+        static struct ops minhas[2];
+        aberta[n].fecha = x->close; aberta[n].ops = x->ops; aberta[n].d = x; x->close = fecha;
+        minhas[n] = *x->ops; minhas[n].f[LE_PARAMS] = le_ajustes; x->ops = &minhas[n];
         return 0;
     }
     if (n == 0) avisa(APAGADA);

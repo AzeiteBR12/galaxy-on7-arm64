@@ -1,0 +1,1 @@
+package android.graphics; public class SurfaceTexture { public interface OnFrameAvailableListener { void onFrameAvailable(SurfaceTexture s); } public SurfaceTexture(int t) {} public void updateTexImage() {} public void setOnFrameAvailableListener(OnFrameAvailableListener l) {} public void release() {} }

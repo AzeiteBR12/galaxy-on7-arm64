@@ -1,6 +1,6 @@
 id=on7_lanterna
 name=On7 câmera e lanterna
-version=2
-versionCode=2
+version=3
+versionCode=3
 author=on7
-description=Lanterna direta no LED e reparo automático da câmera que não abre
+description=Lanterna direta no LED e reparo automático da câmera que não abre e fotos de outros apps em cena clara
