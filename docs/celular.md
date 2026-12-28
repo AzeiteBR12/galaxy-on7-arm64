@@ -7,6 +7,7 @@ Os scripts de `celular/` vão em `/data/adb/service.d/`, com permissão 755. O M
 | `zram.sh` | ZRAM de 400 MB com lzo e 4 fluxos; lê do swap só a página pedida |
 | `on7-bloco.sh` | bloco de leitura do armazenamento em 512 KB |
 | `on7-saude.sh` | avisa por notificação se o chip de armazenamento piorar |
+| `on7-compila.sh` | paliativo: não compila de madrugada os apps cujo resultado o LSPosed apaga |
 | `on7-tensao.sh` | avisa por notificação se a tensão da bateria cair demais, mesmo com carga na tela; veja [armazenamento.md](armazenamento.md#a-bateria) |
 | `no-autostart.sh` | impede que os apps iniciem sozinhos, menos os da lista `LIVRES`, que você preenche |
 | `on7-registros.sh` | desliga os registros do Android (logcat), mesmo com o LSPosed |
@@ -53,6 +54,16 @@ Para usar:
 `teste/testa.sh` roda o código no computador, 100 vezes mais rápido. Foi ele que mostrou um defeito da primeira versão: cada saída da tela deixava uma gravação a mais agendada, e a economia sumia aos poucos. No celular, a versão corrigida ficou em uma gravação a cada 5,0 segundos depois de 6 saídas.
 
 O LSPosed 2.2.3 funciona no Android híbrido, mas só alcança os apps de 32 bits.
+
+## Compilação refeita toda noite por causa do LSPosed (paliativo)
+
+De madrugada, na tomada, o Android compila os apps mais usados para eles abrirem mais rápido. Com o LSPosed, todo app da lista (escopo) de algum módulo perdia esse resultado assim que abria, e na noite seguinte o trabalho recomeçava. Um único app de mensagens gravava 890 MB por noite, sem ganho nenhum.
+
+O rastreio das exclusões no ext4 mostrou que quem apaga é o `lspd`, o serviço do LSPosed. Com o SELinux permissivo, de que esta ROM precisa, ele desliga o próprio compilador e não aceita nenhum código compilado nesses apps.
+
+O `on7-compila.sh` lê o escopo a cada partida e faz o Android pular esses apps: a tentativa acaba em 1 segundo, sem gravar nada. Os outros continuam sendo compilados. Ele depende do Android híbrido.
+
+**É um paliativo.** Os apps do escopo continuam rodando sem compilação, mais pesados. Deixe na lista de cada módulo só os apps que precisam dele; quem sai volta a ser compilado depois de reiniciar.
 
 ## Registros desligados
 
