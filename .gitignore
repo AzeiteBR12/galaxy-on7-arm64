@@ -15,6 +15,9 @@ __pycache__/
 /medidas/marca-*
 /medidas/solta
 /medidas/carga
+/medidas/leblocos
+/lsposed/*/build/
+*.jks
 /modulos/on7_lanterna/testes/prova
 /modulos/on7_wifi/radiocmd
 *.jar
