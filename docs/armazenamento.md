@@ -61,7 +61,7 @@ Com a bateria gasta, a tensão despenca quando o celular exige energia, mesmo co
 
 O chip de armazenamento recebe 2,9 V de um regulador (`pm8916_l8`), então quase não sobrava folga.
 
-- **No dia da falha**, a última leitura foi de 3,17 V, com 49%, nove minutos antes. Não há leitura no instante exato, e por isso ainda é uma suspeita.
+- **No dia da falha**, nove minutos antes, a tensão estava em 3,17 V, com 49%. O celular carregou por 3 minutos e meio e saiu da tomada; a falha veio 5 minutos depois. Não há leitura nesse intervalo, e por isso ainda é uma suspeita.
 - **Três dias antes**, o chip deu erro 13 segundos depois de uma leitura de 3,21 V, e o celular apagou.
 
 O `medidas/bateria.sh` mede a resistência interna: ocupa o processador por alguns segundos e compara a tensão com a corrente. Com 77% de carga, deu de 0,3 a 0,4 ohm. Uma bateria boa fica perto de 0,1 a 0,2.
