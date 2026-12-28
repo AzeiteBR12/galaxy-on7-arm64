@@ -1,5 +1,6 @@
 #!/system/bin/sh
 S=/data/local/tmp/on7-sel; D=$S/raiz
+[ "$(id -u)" = 0 ] && [ -x $S/seletor ] && [ -x $S/falso ] || { echo "rode como root, com seletor e falso compilados em $S"; exit 1; }
 roda() {
     mkdir -p $D && mount -t tmpfs tmpfs $D || return 1
     mkdir $D/a $D/t && cp $S/seletor $D/init && cp $S/falso $D/a/init && cp $S/falso $D/t/init && : > $D/t/sou_twrp
