@@ -77,9 +77,9 @@ Para depurar, ligue só o que interessa, por exemplo `setprop log.tag.NOME V`. O
 
 O Snapdragon 410 abre H.264 num bloco próprio para isso (Venus), mas não VP9 nem AV1. Nesses dois formatos, o processador faz todo o trabalho.
 
-Num app de vídeo ajustado para pedir só H.264, foram registradas 11 aberturas. O decodificador por software ficou parado em todas; em 10 delas o Android mostrou o do chip (`OMX.qcom.video.decoder.avc`), e na outra o nome não apareceu.
+O teste foi com o YouTube modificado pelo [Morphe](https://github.com/MorpheApp/morphe-patches), usando os patches oficiais do projeto deles, e ajustado para pedir só H.264. Foram registradas 11 aberturas de vídeo. O decodificador por software ficou parado em todas; em 10 delas o Android mostrou o do chip (`OMX.qcom.video.decoder.avc`), e na outra o nome não apareceu.
 
-O app também grava o vídeo no armazenamento enquanto toca: foram 337 MB em cerca de 15 minutos, em 1080p a 60 quadros. A tela do On7 é 720p, então 720p mostra praticamente o mesmo e grava menos. Essa economia ainda não foi medida.
+O YouTube também grava o vídeo no armazenamento enquanto toca: foram 337 MB em cerca de 15 minutos, em 1080p a 60 quadros. A tela do On7 é 720p, então 720p mostra praticamente o mesmo e grava menos. Essa economia ainda não foi medida.
 
 Para ver quem abriu cada vídeo: `dumpsys media.resource_manager`. Para ver quanto cada app gravou por hora: `dumpsys storaged --hours 24 --threshold 0`.
 
