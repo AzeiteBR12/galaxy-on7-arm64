@@ -51,7 +51,7 @@ Para usar:
 
 **Limites.** `commit()` também é adiado e responde "gravado" antes de gravar. Se o app for morto de repente, os últimos segundos se perdem. Não use em apps que guardam nas preferências algo que não pode voltar no tempo.
 
-`teste/testa.sh` roda o código no computador, 100 vezes mais rápido. Foi ele que mostrou um defeito da primeira versão: cada saída da tela deixava uma gravação a mais agendada, e a economia sumia aos poucos. No celular, a versão corrigida ficou em uma gravação a cada 5,0 segundos depois de 6 saídas.
+`teste/testa.sh` roda o código no computador, 100 vezes mais rápido. Foi ele que mostrou um defeito da primeira versão: cada saída da tela deixava uma gravação a mais agendada, e a economia sumia aos poucos. No celular, a versão corrigida ficou em uma gravação a cada 5,0 segundos depois de 6 saídas, e continuou assim com o app aberto por 2 h 50 min.
 
 O LSPosed 2.2.3 funciona no Android híbrido, mas só alcança os apps de 32 bits.
 
@@ -72,6 +72,16 @@ O `on7-registros.sh` faz `setprop log.tag S`. Com música tocando, o logcat caiu
 O caminho mais conhecido, `persist.log.tag`, não serve com o LSPosed: ele apaga essa propriedade em menos de 1 segundo. Em `log.tag` ele não mexe.
 
 Para depurar, ligue só o que interessa, por exemplo `setprop log.tag.NOME V`. Os registros dos módulos dentro do LSPosed também param; os módulos continuam funcionando.
+
+## Vídeo
+
+O Snapdragon 410 abre H.264 num bloco próprio para isso (Venus), mas não VP9 nem AV1. Nesses dois formatos, o processador faz todo o trabalho.
+
+Num app de vídeo ajustado para pedir só H.264, foram registradas 11 aberturas. O decodificador por software ficou parado em todas; em 10 delas o Android mostrou o do chip (`OMX.qcom.video.decoder.avc`), e na outra o nome não apareceu.
+
+O app também grava o vídeo no armazenamento enquanto toca: foram 337 MB em cerca de 15 minutos, em 1080p a 60 quadros. A tela do On7 é 720p, então 720p mostra praticamente o mesmo e grava menos. Essa economia ainda não foi medida.
+
+Para ver quem abriu cada vídeo: `dumpsys media.resource_manager`. Para ver quanto cada app gravou por hora: `dumpsys storaged --hours 24 --threshold 0`.
 
 ## Wi-Fi com sinal fraco (opcional)
 

@@ -57,3 +57,12 @@ Com o GNU make 4.3 ou mais novo, o `#` dentro de funções mudou de tratamento, 
 ## Patch 3: câmera
 
 Veja [camera.md](camera.md).
+
+## Defeitos conhecidos
+
+O kernel tem uma peça (`CONFIG_PROCESS_RECLAIM`) que deveria mandar para a ZRAM a memória dos apps em segundo plano quando falta RAM. Ela não funciona, por dois erros que já vêm da base:
+
+- **`mm/process_reclaim.c`**: um contador que começa em 0 é diminuído antes do teste e nunca mais volta a zero, então a rotina nunca é chamada. Depois de 14 horas com pouca RAM livre, `reclaim_avg_efficiency` continuava em 0.
+- **`fs/proc/task_mmu.c`**: o limite de páginas, `~0`, vale -1 num `int`. Cada escrita em `/proc/PID/reclaim` para depois de 128 KB.
+
+O mecanismo em si está bom: percorrendo a memória de um app em pedaços de 128 KB, 146 MB foram para a ZRAM em 3 segundos. A correção está pronta e só entra aqui depois de testada no aparelho.

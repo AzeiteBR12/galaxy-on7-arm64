@@ -29,6 +29,8 @@ Tempos de um desligamento real, contados do aviso e lidos em `/sys/fs/pstore/con
 
 Na partida seguinte, `/data` montou sem recuperação, e cerca de 2 segundos mais cedo.
 
+Num segundo reinício, o resultado se repetiu: tudo só para leitura em 0,5 s, e partida sem recuperação. As duas medidas usaram uma versão de teste com as mesmas funções dos scripts daqui. A versão definitiva já ligou o celular sem problemas; falta ver o primeiro desligamento com ela.
+
 - O que um app tentar gravar depois do aviso se perde. Ele seria encerrado naquele instante de qualquer jeito.
 - Se a bateria acabar ou o celular travar, a recuperação continua necessária.
 - O script só age se a propriedade tiver mesmo um valor. Sem essa conferência, uma falha do `resetprop` travaria o celular em uso.
@@ -66,7 +68,7 @@ O chip de armazenamento recebe 2,9 V de um regulador (`pm8916_l8`), então quase
 
 O `medidas/bateria.sh` mede a resistência interna: ocupa o processador por alguns segundos e compara a tensão com a corrente. Com 77% de carga, deu de 0,3 a 0,4 ohm. Uma bateria boa fica perto de 0,1 a 0,2.
 
-O `celular/on7-tensao.sh` avisa por notificação quando a tensão passa de 3,3 V para baixo fora da tomada. No dia da falha, teria avisado 18 minutos antes. A solução de verdade é trocar a bateria.
+O `celular/on7-tensao.sh` avisa por notificação quando a tensão passa de 3,3 V para baixo fora da tomada. No dia da falha, teria avisado 18 minutos antes. Na noite seguinte, numa descarga de verdade, a notificação apareceu 9 segundos depois de a tensão passar do limite, com 51% na tela. A solução de verdade é trocar a bateria.
 
 ### Se acontecer com você
 
