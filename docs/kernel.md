@@ -2,6 +2,10 @@
 
 Base: `Galaxy-MSM8916/android_kernel_samsung_msm8916`, ramo `lineage-17.1`, commit `2c1ef8b1a50c7a67403a786b9056d3cd60bb5c7d` (Linux 3.10.108). O On7 só tinha configuração de 32 bits.
 
+## Baixar o código
+
+`kernel/prepara.sh` baixa a base, aplica os patches e confere o resultado com a soma do git. Se algo falhar no meio, ele apaga o que começou, e é só rodar de novo. Depois, `kernel/mk.sh` compila; os comandos estão no [README](../README.pt-BR.md#compilar-o-kernel).
+
 ## Patch 1: suporte a arm64
 
 ### Placa e compilação
@@ -65,4 +69,4 @@ O kernel tem uma peça (`CONFIG_PROCESS_RECLAIM`) que deveria mandar para a ZRAM
 - **`mm/process_reclaim.c`**: um contador que começa em 0 é diminuído antes do teste e nunca mais volta a zero, então a rotina nunca é chamada. Depois de 14 horas com pouca RAM livre, `reclaim_avg_efficiency` continuava em 0.
 - **`fs/proc/task_mmu.c`**: o limite de páginas, `~0`, vale -1 num `int`. Cada escrita em `/proc/PID/reclaim` para depois de 128 KB.
 
-O mecanismo em si está bom: percorrendo a memória de um app em pedaços de 128 KB, 146 MB foram para a ZRAM em 3 segundos. A correção está pronta e só entra aqui depois de testada no aparelho.
+O mecanismo em si está bom: percorrendo a memória de um app em pedaços de 128 KB, 146 MB foram para a ZRAM em 3 segundos. É o que faz o script `on7-comprime.sh`, que contorna os dois erros sem mexer no kernel; veja [memoria.md](memoria.md). A correção no próprio kernel está pronta e só entra aqui depois de testada no aparelho.
