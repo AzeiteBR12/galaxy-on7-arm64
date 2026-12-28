@@ -8,7 +8,9 @@ Os scripts de `celular/` vão em `/data/adb/service.d/`, com permissão 755. O M
 | `on7-bloco.sh` | bloco de leitura do armazenamento em 512 KB |
 | `on7-saude.sh` | avisa por notificação se o chip de armazenamento piorar |
 | `no-autostart.sh` | impede que os apps iniciem sozinhos, menos os da lista `LIVRES`, que você preenche |
-| `on7-pasta-ram.sh` | modelo: mantém na RAM uma pasta que um app regrava sem parar |
+| `on7-registros.sh` | desliga os registros do Android (logcat), mesmo com o LSPosed |
+| `on7-fecha.sh` | fecha o armazenamento no fim do desligamento; veja [armazenamento.md](armazenamento.md) |
+| `on7-pasta-ram.sh` | modelo: mantém na RAM uma pasta que um app regrava sem parar; também fecha o armazenamento, então use só um dos dois |
 
 O Magisk roda esses arquivos com o busybox, em que `pidof` e `tune2fs` se comportam de outro jeito. Por isso alguns trocam para `/system/bin/sh` logo no início.
 
@@ -20,11 +22,44 @@ Um app de música regravava o arquivo da fila inteiro a cada 3 segundos. O `medi
 |---|---|---|
 | Gravado no armazenamento pelo app | 2 GB por hora | 0,007 GB por hora |
 
-O script põe um `tmpfs` de até 24 MB sobre a pasta antes de o app abrir. A cada 30 minutos, e quando o celular é desligado normalmente, ele copia para o armazenamento só o que mudou. Se o aparelho apagar de repente, a pasta volta ao que era na última cópia.
+O script põe um `tmpfs` de até 24 MB sobre a pasta antes de o app abrir. A cada 30 minutos, e quando o celular é desligado ou reiniciado, ele copia para o armazenamento só o que mudou. Se o aparelho apagar de repente, a pasta volta ao que era na última cópia.
 
 O acesso à pasta original precisa ser isolado com `mount --make-private`. Sem isso, o `tmpfs` cobre também esse acesso, e as cópias se perdem.
 
-A cópia periódica e a do desligamento foram testadas em uma pasta falsa; com o app real, foi medida a gravação durante 3 minutos e meio de música.
+A cópia periódica e a do desligamento foram testadas em pastas falsas, com `celular/testes/desligamento.sh`; com o app real, foi medida a gravação durante 3 minutos e meio de música.
+
+A primeira versão só guardava a pasta quando o desligamento era pelo menu. Agora ela também guarda no comando `reboot`, que não dá o primeiro aviso.
+
+## Um app que grava as preferências sem parar
+
+Outro app de música regravava as preferências cerca de uma vez por segundo, e cada gravação ia na hora para o chip. Sozinho, ele aparecia em 72% das transações do diário do ext4.
+
+`lsposed/grava-menos` é um modelo de módulo do LSPosed que segura essas gravações: cada arquivo vai para o chip no máximo uma vez a cada 5 segundos, e na hora em que a pessoa sai da tela do app. Na memória, os valores continuam sempre atuais.
+
+| Gravações forçadas (`fsync`) em 150 s de música | Antes | Depois |
+|---|---|---|
+| do app | 180 | 60 |
+| do sistema todo | 283 | 144 |
+
+Para usar:
+
+1. Troque `com.exemplo.musica` pelo pacote do app em `AndroidManifest.xml` e em `Hook.java`.
+2. Compile com `FERRAMENTAS=<build-tools> ANDROID_JAR=<android.jar da API 29> lsposed/grava-menos/compila.sh`.
+3. Instale o `gravamenos.apk`, ative-o no LSPosed e reabra o app.
+
+**Limites.** `commit()` também é adiado e responde "gravado" antes de gravar. Se o app for morto de repente, os últimos segundos se perdem. Não use em apps que guardam nas preferências algo que não pode voltar no tempo.
+
+`teste/testa.sh` roda o código no computador, 100 vezes mais rápido. Foi ele que mostrou um defeito da primeira versão: cada saída da tela deixava uma gravação a mais agendada, e a economia sumia aos poucos. No celular, a versão corrigida ficou em uma gravação a cada 5,0 segundos depois de 6 saídas.
+
+O LSPosed 2.2.3 funciona no Android híbrido, mas só alcança os apps de 32 bits.
+
+## Registros desligados
+
+O `on7-registros.sh` faz `setprop log.tag S`. Com música tocando, o logcat caiu de 163 linhas em 10 segundos para nenhuma.
+
+O caminho mais conhecido, `persist.log.tag`, não serve com o LSPosed: ele apaga essa propriedade em menos de 1 segundo. Em `log.tag` ele não mexe.
+
+Para depurar, ligue só o que interessa, por exemplo `setprop log.tag.NOME V`. Os registros dos módulos dentro do LSPosed também param; os módulos continuam funcionando.
 
 ## Wi-Fi com sinal fraco (opcional)
 

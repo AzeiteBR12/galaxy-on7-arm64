@@ -15,6 +15,8 @@ Só para o SM-G600FY com bootloader G600FYVJU1BPL3 e a ROM [lineage-17.1-2026101
 
 O teste original usou `recovery-camera.img`, que só difere na parte do lk2nd. O passo 3 com `boot-camera.img` não foi testado; se preferir repetir o caminho testado, use `recovery-camera.img`.
 
+**Deixe o SELinux em `permissive`, como a ROM vem.** Em `enforcing`, o aparelho de testes ficou reiniciando sem parar. A causa provável é a própria ROM: ela não traz as regras do aparelho, e a GPU fica sem o rótulo que o sistema espera.
+
 ## Voltar atrás
 
 - Pelo TWRP: Install Image, escolha sua cópia do boot e grave em Boot.

@@ -19,6 +19,7 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 | Lanterna | acende na hora, com o módulo `on7_lanterna` |
 | Câmera que às vezes não abria depois de ligar | consertada pelo mesmo módulo |
 | Wi-Fi que caía com metade do sinal | ajuste opcional: aguenta mais tempo e volta mais rápido com o módulo `on7_wifi` |
+| Armazenamento que ficava aberto em todo desligamento | fecha direito com o script `on7-fecha.sh` |
 
 ## Versões em uso no aparelho de testes
 
@@ -28,13 +29,14 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 | `boot` | `boot-camera.img`, da [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) |
 | `recovery` | `recovery-twrp64.img`, da v1.0 |
 | Peças de 64 bits do Android | `on7-hibrido-v3.zip`, da v1.0; só serve para essa ROM |
-| Módulos do Magisk | `on7_ram` 1 e `on7_lanterna` 3; opcional: `on7_wifi` 1 |
+| Módulos do Magisk | `on7_ram` 1 e `on7_lanterna` 3; opcionais: `on7_wifi` 1 e LSPosed 2.2.3 |
 
 ## Documentação
 
 - [Mudanças no kernel](docs/kernel.md)
 - [Câmera em 64 bits](docs/camera.md)
 - [Ajustes no Android](docs/celular.md)
+- [Armazenamento: desligamento e `/data` em somente leitura](docs/armazenamento.md)
 - [Instalar e voltar atrás](docs/instalar.md)
 
 ## Pastas
@@ -45,8 +47,9 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 - `twrp64/`: imagem de teste que escolhe entre Android e TWRP pelo Volume+
 - `hibrido/`: scripts que somam as peças de 64 bits ao Android; as peças estão no pacote da versão
 - `modulos/`: módulos do Magisk para a câmera, a lanterna, o Wi-Fi e para liberar RAM
-- `celular/`: scripts de `/data/adb/service.d`: ZRAM, bloco de leitura, início automático, pasta na RAM e aviso de desgaste do armazenamento
-- `medidas/`: ferramentas para medir a leitura do armazenamento e a resposta do Wi-Fi
+- `lsposed/`: modelo de módulo do LSPosed que faz um app gravar menos
+- `celular/`: scripts de `/data/adb/service.d`: ZRAM, bloco de leitura, início automático, pasta na RAM, registros desligados, fechamento do armazenamento e aviso de desgaste
+- `medidas/`: ferramentas para medir a leitura e a gravação do armazenamento, ler o chip bloco a bloco e medir a resposta do Wi-Fi
 
 ## Compilar o kernel
 
