@@ -7,6 +7,7 @@ Os scripts de `celular/` vão em `/data/adb/service.d/`, com permissão 755. O M
 | `zram.sh` | ZRAM de 400 MB com lzo e 4 fluxos; lê do swap só a página pedida |
 | `on7-bloco.sh` | bloco de leitura do armazenamento em 512 KB |
 | `on7-saude.sh` | avisa por notificação se o chip de armazenamento piorar |
+| `on7-tensao.sh` | avisa por notificação se a tensão da bateria cair demais, mesmo com carga na tela; veja [armazenamento.md](armazenamento.md#a-bateria) |
 | `no-autostart.sh` | impede que os apps iniciem sozinhos, menos os da lista `LIVRES`, que você preenche |
 | `on7-registros.sh` | desliga os registros do Android (logcat), mesmo com o LSPosed |
 | `on7-fecha.sh` | fecha o armazenamento no fim do desligamento; veja [armazenamento.md](armazenamento.md) |

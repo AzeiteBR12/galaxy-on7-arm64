@@ -50,8 +50,8 @@ The guides and code comments are in Brazilian Portuguese:
 - `hibrido/`: scripts that add the 64-bit parts to Android; the parts are in the release package
 - `modulos/`: Magisk modules for the camera, the torch, Wi-Fi and for freeing RAM
 - `lsposed/`: template for an LSPosed module that makes an app write less
-- `celular/`: `/data/adb/service.d` scripts: ZRAM, read-ahead, app autostart, folder in RAM, logging off, clean storage shutdown and wear alerts
-- `medidas/`: tools to measure storage reads and writes, read the chip block by block and measure Wi-Fi response
+- `celular/`: `/data/adb/service.d` scripts: ZRAM, read-ahead, app autostart, folder in RAM, logging off, clean storage shutdown, and wear and weak-battery alerts
+- `medidas/`: tools to measure storage reads and writes, read the chip block by block, test the battery and measure Wi-Fi response
 
 ## Building the kernel
 

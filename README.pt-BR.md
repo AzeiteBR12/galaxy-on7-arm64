@@ -48,8 +48,8 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 - `hibrido/`: scripts que somam as peças de 64 bits ao Android; as peças estão no pacote da versão
 - `modulos/`: módulos do Magisk para a câmera, a lanterna, o Wi-Fi e para liberar RAM
 - `lsposed/`: modelo de módulo do LSPosed que faz um app gravar menos
-- `celular/`: scripts de `/data/adb/service.d`: ZRAM, bloco de leitura, início automático, pasta na RAM, registros desligados, fechamento do armazenamento e aviso de desgaste
-- `medidas/`: ferramentas para medir a leitura e a gravação do armazenamento, ler o chip bloco a bloco e medir a resposta do Wi-Fi
+- `celular/`: scripts de `/data/adb/service.d`: ZRAM, bloco de leitura, início automático, pasta na RAM, registros desligados, fechamento do armazenamento e avisos de desgaste e de bateria fraca
+- `medidas/`: ferramentas para medir a leitura e a gravação do armazenamento, ler o chip bloco a bloco, testar a bateria e medir a resposta do Wi-Fi
 
 ## Compilar o kernel
 

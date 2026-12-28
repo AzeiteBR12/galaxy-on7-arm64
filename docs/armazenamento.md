@@ -45,7 +45,28 @@ O diário do ext4, lido direto do chip, mostrou a sequência:
 
 As versões certas dos 8 blocos ainda estavam no próprio diário, gravadas nos 3 minutos anteriores. Elas foram devolvidas ao lugar, e só então o `e2fsck -fy` rodou. Numa simulação no computador, rodar o `e2fsck -fy` direto perdia arquivos; nessa ordem, nenhum se perdeu.
 
-**A causa não foi provada.** A partição foi lida inteira, sem nenhum bloco ilegível. As suspeitas são o desgaste do chip, que já passou da vida prevista, e a tensão da bateria, que parece ter caído pouco antes (leitura ainda não conferida).
+**A causa não foi provada.** A partição foi lida inteira, sem nenhum bloco ilegível. A principal suspeita é a bateria, que está gasta (veja abaixo). O chip também já passou da vida prevista.
+
+### A bateria
+
+Com a bateria gasta, a tensão despenca quando o celular exige energia, mesmo com metade da carga na tela. Estas são as menores leituras do dia da falha, fora da tomada, no histórico do próprio Android (`dumpsys batterystats --history`):
+
+| Carga na tela | Menor tensão |
+|---|---|
+| 95 a 100% | 3,90 V |
+| 75 a 79% | 3,56 V |
+| 65 a 69% | 3,36 V |
+| 60 a 64% | 3,32 V |
+| 50 a 54% | 2,95 V |
+
+O chip de armazenamento recebe 2,9 V de um regulador (`pm8916_l8`), então quase não sobrava folga.
+
+- **No dia da falha**, a última leitura foi de 3,17 V, com 49%, nove minutos antes. Não há leitura no instante exato, e por isso ainda é uma suspeita.
+- **Três dias antes**, o chip deu erro 13 segundos depois de uma leitura de 3,21 V, e o celular apagou.
+
+O `medidas/bateria.sh` mede a resistência interna: ocupa o processador por alguns segundos e compara a tensão com a corrente. Com 77% de carga, deu de 0,3 a 0,4 ohm. Uma bateria boa fica perto de 0,1 a 0,2.
+
+O `celular/on7-tensao.sh` avisa por notificação quando a tensão passa de 3,3 V para baixo fora da tomada. No dia da falha, teria avisado 18 minutos antes. A solução de verdade é trocar a bateria.
 
 ### Se acontecer com você
 
