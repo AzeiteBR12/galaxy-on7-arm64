@@ -43,10 +43,12 @@ Do atraso que sobra, 12 ms são o On7 abrindo cada quadro e uns 10 ms são a esp
 
 ## Instalar
 
-1. Compile com `FERRAMENTAS=<build-tools> ANDROID_JAR=<android.jar da API 29> lsposed/compila.sh scrcpy-sem-fila`.
-2. Instale o `scrcpy-sem-fila.apk` no celular que mostra a imagem.
+1. Baixe o `scrcpy-sem-fila-v1.5.apk` e o `SHA256SUMS` da [v1.4](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.4) e confira com `sha256sum -c SHA256SUMS`.
+2. Instale-o no celular que mostra a imagem. Ele precisa ter o LSPosed.
 3. No LSPosed, ative "On7: scrcpy sem fila". O app já vem marcado na lista.
 4. Feche e abra o scrcpy. Não precisa reiniciar.
+
+Se preferir compilar, use `FERRAMENTAS=<build-tools> ANDROID_JAR=<android.jar da API 29> lsposed/compila.sh scrcpy-sem-fila`. A assinatura será outra, então desinstale antes o que veio pronto.
 
 Para desfazer, desative o módulo e reabra o app. Sem o caminho direto, o módulo deixa o app usar o de sempre; isso está no código, mas ainda não foi testado.
 

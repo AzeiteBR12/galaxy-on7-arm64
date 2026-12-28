@@ -15,7 +15,7 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 | consertar a câmera nos outros apps e a lanterna | o módulo da [v1.3](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.3) | [Câmera](docs/camera.md) |
 | um celular com mais folga de RAM | dois scripts | [Memória](docs/memoria.md) |
 | gravar menos no armazenamento e fechá-lo direito | os scripts de `celular/` | [Ajustes no Android](docs/celular.md) e [Armazenamento](docs/armazenamento.md) |
-| usar o On7 como tela de outro celular, até em jogos | um módulo do LSPosed | [Scrcpy sem fila](docs/scrcpy.md) |
+| usar o On7 como tela de outro celular, até em jogos | o LSPosed e o módulo da [v1.4](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.4) | [Scrcpy sem fila](docs/scrcpy.md) |
 
 Cada parte é independente, menos o Android híbrido, que precisa do kernel. **Antes de gravar qualquer imagem, confira o download**: um arquivo cortado no meio não dá erro nenhum. O guia de instalação mostra como.
 
