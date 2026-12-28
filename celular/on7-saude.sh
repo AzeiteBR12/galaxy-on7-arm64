@@ -9,6 +9,7 @@ P=${P:-/data/adb/on7-saude}
 CSD=${CSD:-/sys/kernel/debug/mmc0/mmc0:0001/ext_csd}
 MONTADOS=${MONTADOS:-/proc/mounts}
 BLOCOS=${BLOCOS:-/dev/block/bootdevice/by-name}
+USO=${USO:-/sys/block/mmcblk0/stat}
 ERRO_IO='end_request: .*error, dev mmcblk0|Buffer I/O error on device mmcblk0|mmcblk0: (error|unknown error|r/w command failed|(cmd|data) error)|EXT4-fs error'
 
 avisa() {  # título, texto, assunto (o mesmo assunto substitui o aviso anterior)
@@ -17,14 +18,19 @@ avisa() {  # título, texto, assunto (o mesmo assunto substitui o aviso anterior
     case $envio in *posting*) envio=enviado;; *) envio="NÃO ENVIADO: $envio";; esac
     echo "$(date '+%F %T') [$envio] $1: $2" >> $P/avisos.txt
 }
-le_chip() {  # reserva: 1 normal, 2 atenção, 3 urgente, 0 não consegui ler
+# reserva: 1 normal, 2 atenção, 3 urgente, 0 não consegui ler. erros fica vazio se alguma partição não pôde ser lida:
+# contar como zero faria os erros antigos parecerem novos na leitura seguinte.
+le_chip() {
     h=$(cat $CSD 2>/dev/null); reserva=0
     [ ${#h} -ge 1024 ] && reserva=$((0x${h:534:2}))
-    erros=0
+    erros=0; lidas=0
     for n in persist system cache userdata; do
-        e=$(tune2fs -l $BLOCOS/$n 2>/dev/null | sed -n 's/^FS Error count: *//p')
+        t=$(tune2fs -l $BLOCOS/$n 2>/dev/null)
+        case $t in *"Filesystem UUID"*) lidas=$((lidas + 1));; esac
+        e=$(echo "$t" | sed -n 's/^FS Error count: *//p')
         erros=$((erros + ${e:-0}))
     done
+    [ $lidas = 4 ] || erros=
 }
 confere_dia() {
     le_chip
@@ -36,10 +42,12 @@ confere_dia() {
     3) avisa "Armazenamento no FIM" "O chip está quase sem blocos de reserva e pode parar a qualquer momento. Copie tudo agora." reserva;;
     *) avisa "Vigia do armazenamento sem leitura" "Não consegui ler a saúde do chip. O aviso automático não está funcionando." leitura;;
     esac
-    [ $erros -gt $antes_erros ] && avisa "Novos erros no armazenamento" "O celular registrou $((erros - antes_erros)) erro(s) novo(s) no sistema de arquivos. Copie seus arquivos importantes hoje." erros
-    [ $erros -ne $antes_erros ] || [ ! -f $P/estado ] && echo "antes_erros=$erros" > $P/estado
-    set -- $(cat /sys/block/mmcblk0/stat)
-    echo "$(date '+%F %T');$reserva;$erros;$(($7 / 2048));$(cut -d. -f1 /proc/uptime)" >> $P/historico.csv
+    if [ -n "$erros" ]; then
+        [ $erros -gt ${antes_erros:-$erros} ] && avisa "Novos erros no armazenamento" "O celular registrou $((erros - antes_erros)) erro(s) novo(s) no sistema de arquivos. Copie seus arquivos importantes hoje." erros
+        [ "$erros" != "$antes_erros" ] || [ ! -f $P/estado ] && echo "antes_erros=$erros" > $P/estado
+    fi
+    set -- $(cat $USO)
+    echo "$(date '+%F %T');$reserva;${erros:-?};$(($7 / 2048));$(cut -d. -f1 /proc/uptime)" >> $P/historico.csv
 }
 confere_hora() {
     l=$(dmesg | grep -E "$ERRO_IO" | tail -1)
@@ -57,8 +65,8 @@ mkdir -p $P
 if [ "$1" = agora ]; then
     confere_hora; confere_dia
     case $reserva in 1) r=normal;; 2) r=atenção;; 3) r=urgente;; *) r="não lida";; esac
-    avisa "Vigia do armazenamento ligado" "Reserva do chip: $r. Erros antigos registrados: $erros. Você só verá outro aviso se algo piorar." situacao
-    echo "reserva=$r erros=$erros"; exit
+    avisa "Vigia do armazenamento ligado" "Reserva do chip: $r. Erros antigos registrados: ${erros:-não consegui ler}. Você só verá outro aviso se algo piorar." situacao
+    echo "reserva=$r erros=${erros:-não lidos}"; exit
 fi
 until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 10; done
 sleep 180

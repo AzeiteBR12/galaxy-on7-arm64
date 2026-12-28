@@ -20,7 +20,7 @@ prepara() {  # põe a fila na RAM; se algo falhar, o app continua usando o chip
     D=$(stat -c %u:%g "$FILA"); M=$(stat -c %a "$FILA"); C=$(ls -dZ "$FILA" | cut -d' ' -f1)
     mount -t tmpfs -o size=24m,mode=0$M,uid=${D%:*},gid=${D#*:} tmpfs $RAM || desiste "não criei a área na RAM" || return 1
     cp -a "$FILA/." $RAM/ || desiste "não copiei a fila para a RAM" || return 1
-    rm -f $(find $RAM -name '*.on7'); chcon -R "$C" $RAM; chown $D $RAM
+    find $RAM -name '*.on7' -exec rm -f {} +; chcon -R "$C" $RAM; chown $D $RAM
     mount -o bind "$FILA" $CHIP || desiste "não alcancei a pasta do chip" || return 1
     # sem isto, a RAM posta sobre a pasta cobriria também o acesso ao chip
     /data/adb/magisk/busybox mount --make-private $CHIP || desiste "não isolei o acesso ao chip" || return 1
@@ -32,12 +32,13 @@ prepara() {  # põe a fila na RAM; se algo falhar, o app continua usando o chip
 guarda() {  # copia para o chip só o que mudou; grava ao lado e troca de nome, para nunca deixar pela metade
     # um de cada vez: o relógio e os dois avisos de desligar podem coincidir
     i=0; until mkdir $B/trava 2>/dev/null || [ $((i+=1)) -gt 20 ]; do sleep 0.1; done
-    n=0
-    for f in $(cd $RAM && find . -type f ! -name '*.tmp' ! -name '*.on7'); do
+    n=0; L=/dev/on7-lista.$$      # a lista passa por um arquivo na RAM para aguentar nomes com espaço
+    ( cd $RAM && find . -type f ! -name '*.tmp' ! -name '*.on7' ) > $L
+    while read -r f; do
         [ -f "$CHIP/$f" ] && cmp -s "$RAM/$f" "$CHIP/$f" && continue
         mkdir -p "$(dirname "$CHIP/$f")"
         cp -p "$RAM/$f" "$CHIP/$f.on7" 2>/dev/null && chcon "$C" "$CHIP/$f.on7" && mv "$CHIP/$f.on7" "$CHIP/$f" && n=$((n+1)) || { rm -f "$CHIP/$f.on7"; diz "não consegui guardar $f"; }
-    done
+    done < $L; rm -f $L
     rmdir $B/trava 2>/dev/null
 }
 
