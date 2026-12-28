@@ -1,20 +1,44 @@
 # Ajustes no Android
 
-Os scripts de `celular/` vão em `/data/adb/service.d/`, com permissão 755. O Magisk os executa ao ligar. Para desfazer, apague o arquivo e reinicie, salvo quando o próprio script indica outro passo.
+Cada ajuste é independente: use só os que quiser. Todos precisam do Magisk.
 
-| Script | O que faz |
-|---|---|
-| `zram.sh` | ZRAM de 400 MB com lzo e 4 fluxos; lê do swap só a página pedida |
-| `on7-bloco.sh` | bloco de leitura do armazenamento em 512 KB |
-| `on7-saude.sh` | avisa por notificação se o chip de armazenamento piorar |
-| `on7-compila.sh` | paliativo: não compila de madrugada os apps cujo resultado o LSPosed apaga |
-| `on7-tensao.sh` | avisa por notificação se a tensão da bateria cair demais, mesmo com carga na tela; veja [armazenamento.md](armazenamento.md#a-bateria) |
-| `no-autostart.sh` | impede que os apps iniciem sozinhos, menos os da lista `LIVRES`, que você preenche |
-| `on7-registros.sh` | desliga os registros do Android (logcat), mesmo com o LSPosed |
-| `on7-fecha.sh` | fecha o armazenamento no fim do desligamento; veja [armazenamento.md](armazenamento.md) |
-| `on7-pasta-ram.sh` | modelo: mantém na RAM uma pasta que um app regrava sem parar; também fecha o armazenamento, então use só um dos dois |
+Nesta página: [instalar um script](#instalar-um-script) · [pasta na RAM](#uma-pasta-na-ram) · [app que grava sem parar](#um-app-que-grava-as-preferências-sem-parar) · [compilação da madrugada](#compilação-refeita-toda-noite-por-causa-do-lsposed-paliativo) · [registros](#registros-desligados) · [vídeo](#vídeo) · [Wi-Fi fraco](#wi-fi-com-sinal-fraco-opcional) · [bloco de leitura](#por-que-512-kb) · [módulos](#módulos-do-magisk) · [medidas](#medidas)
+
+## Os scripts
+
+| Assunto | Script | O que faz |
+|---|---|---|
+| Memória | `zram.sh` | ZRAM de 640 MB com lzo e 4 fluxos; lê do swap só a página pedida |
+| Memória | `on7-comprime.sh` | manda para a ZRAM os apps que foram para segundo plano |
+| Armazenamento | `on7-bloco.sh` | bloco de leitura em 512 KB |
+| Armazenamento | `on7-fecha.sh` | fecha o armazenamento no fim do desligamento |
+| Armazenamento | `on7-saude.sh` | avisa por notificação se o chip piorar |
+| Armazenamento | `on7-registros.sh` | desliga os registros do Android (logcat), mesmo com o LSPosed |
+| Armazenamento | `on7-pasta-ram.sh` | **modelo:** mantém na RAM uma pasta que um app regrava sem parar; também fecha o armazenamento, então não use junto com o `on7-fecha.sh` |
+| Bateria | `on7-tensao.sh` | avisa por notificação se a tensão cair demais, mesmo com carga na tela |
+| Apps | `no-autostart.sh` | **modelo:** impede que os apps iniciem sozinhos, menos os da lista `LIVRES` |
+| Apps | `on7-compila.sh` | paliativo: não compila de madrugada os apps cujo resultado o LSPosed apaga; depende do Android híbrido |
+
+- **Servem para qualquer On7 com esta ROM:** `zram.sh`, `on7-comprime.sh`, `on7-bloco.sh`, `on7-fecha.sh` e `on7-saude.sh`.
+- **Os modelos** precisam ser preenchidos antes. Sem isso, eles não fazem nada.
+- Mais detalhes: [memória](memoria.md), [armazenamento e bateria](armazenamento.md).
+
+## Instalar um script
+
+No computador, com o celular no adb:
+
+```sh
+S=zram.sh       # o script escolhido
+adb push celular/$S /data/local/tmp/
+adb shell "su -c 'cp /data/local/tmp/$S /data/adb/service.d/ && chmod 755 /data/adb/service.d/$S'"
+adb reboot
+```
+
+Para desfazer, apague o arquivo e reinicie: `adb shell "su -c 'rm /data/adb/service.d/zram.sh'"`. O `no-autostart.sh` é a exceção: antes de apagá-lo, rode-o com a palavra `desfazer`.
 
 O Magisk roda esses arquivos com o busybox, em que `pidof` e `tune2fs` se comportam de outro jeito. Por isso alguns trocam para `/system/bin/sh` logo no início.
+
+`celular/testes/` tem os testes: `computador.sh` roda em qualquer Linux, e `desligamento.sh`, no celular, com pastas e avisos falsos.
 
 ## Uma pasta na RAM
 
@@ -46,8 +70,8 @@ Outro app de música regravava as preferências cerca de uma vez por segundo, e 
 Para usar:
 
 1. Troque `com.exemplo.musica` pelo pacote do app em `AndroidManifest.xml` e em `Hook.java`.
-2. Compile com `FERRAMENTAS=<build-tools> ANDROID_JAR=<android.jar da API 29> lsposed/grava-menos/compila.sh`.
-3. Instale o `gravamenos.apk`, ative-o no LSPosed e reabra o app.
+2. Compile com `FERRAMENTAS=<build-tools> ANDROID_JAR=<android.jar da API 29> lsposed/compila.sh grava-menos`.
+3. Instale o `grava-menos.apk`, ative-o no LSPosed e reabra o app.
 
 **Limites.** `commit()` também é adiado e responde "gravado" antes de gravar. Se o app for morto de repente, os últimos segundos se perdem. Não use em apps que guardam nas preferências algo que não pode voltar no tempo.
 
@@ -126,7 +150,7 @@ Teste com dois programas disputando o armazenamento (`medidas/disputa.sh`) e lei
 
 ## Módulos do Magisk
 
-- **`on7_ram`**: esvazia a lista do PinnerService, que prendia cerca de 100 MB de RAM. O `system.prop` faz o Android compilar em modo leve os apps usados por outros. No microG, a leitura a cada abertura caiu de 115 para 48 MB.
+- **`on7_ram`**: esvazia a lista do PinnerService, que prendia cerca de 100 MB de RAM. O `system.prop` faz o Android compilar em modo leve os apps usados por outros. No microG, a leitura a cada abertura caiu de 115 para 48 MB. Para instalar, copie `on7sempin.apk` (da [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0)), `module.prop`, `system.prop` e `instala.sh` para uma pasta do celular, rode `su -c "sh /caminho/instala.sh"` e reinicie.
 - **`on7_lanterna`**: acende a lanterna direto no LED, conserta a câmera que não abre e faz a foto chegar aos outros apps. Repassa o resto à biblioteca original e, sem o driver da câmera no kernel, oferece só a lanterna. Veja [camera.md](camera.md). Para instalar, compile com `compila.sh` (ou use o pacote da versão), copie `camera.msm8916.so`, `module.prop`, `service.sh` e `instala.sh` para uma pasta do celular e rode `su -mm -c "sh /caminho/instala.sh"`. Funciona porque o SELinux desta ROM está em modo permissivo.
 - **`on7_wifi`** (opcional): segura o Wi-Fi com sinal fraco, como explicado acima. O instalador copia o arquivo de configuração do rádio que já está no celular e muda duas linhas; o original não é alterado. Para instalar, compile com `compila.sh` (ou use o pacote da versão), copie `radiocmd`, `module.prop`, `service.sh`, `uninstall.sh` e `instala.sh` para uma pasta do celular e rode `su -mm -c "sh /caminho/instala.sh"`. O Wi-Fi desliga e liga uma vez. Se trocar de ROM, instale de novo.
 
@@ -141,6 +165,6 @@ medidas/medir.sh le teste         # o que mudou desde então
 medidas/rastreia.sh 60            # quem grava no armazenamento
 ```
 
-Nos arquivos marcados com `MODELO`, troque os nomes `com.exemplo` pelos do seu aparelho; `mede.sh` e `disputa.sh` medem o microG, ou outro app indicado em `APP` e `PROVEDOR`.
+`mede.sh` e `disputa.sh` medem o microG, ou outro app indicado em `APP` e `PROVEDOR`.
 
 `mede.sh`, `disputa.sh` e `seq.sh` rodam no celular e esperam os programas `solta` e `carga` em `/data/local/tmp/on7-medidas/`. Para compilar cada um: `zig cc -target aarch64-linux-musl -O2 -static -s solta.c -o solta`.

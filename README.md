@@ -6,6 +6,19 @@ A 64-bit kernel for the Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 41
 
 > **Warning:** these scripts write to partitions and were tested on a single device, running [creeperxyz86's unofficial LineageOS 17.1](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta) with bootloader G600FYVJU1BPL3. A mistake can leave the phone unable to boot. Back up `boot` and `recovery` before you start.
 
+## Where to start
+
+| I want | I need | Guide (in Portuguese) |
+|---|---|---|
+| the 64-bit kernel on my On7 | the images from [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) | [Installing](docs/instalar.md) |
+| to open arm64-only apps | the kernel above and the hybrid Android package | [Hybrid Android](docs/instalar.md#android-híbrido) |
+| the camera working inside other apps, and the torch | the module from [v1.3](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.3) | [Camera](docs/camera.md) |
+| more free RAM | two scripts | [Memory](docs/memoria.md) |
+| fewer writes to storage, and a clean shutdown | the scripts in `celular/` | [Android tweaks](docs/celular.md) and [Storage](docs/armazenamento.md) |
+| the On7 as a screen for another phone, even for games | an LSPosed module | [Scrcpy without the queue](docs/scrcpy.md) (English summary at the top) |
+
+Each part stands alone, except hybrid Android, which needs the kernel. **Check the download before flashing any image**: a truncated file gives no error by itself. The installation guide shows how.
+
 ## What works
 
 | Part | Status |
@@ -20,6 +33,8 @@ A 64-bit kernel for the Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 41
 | Camera sometimes refusing to open after boot | repaired by the same module |
 | Wi-Fi dropping at half signal | optional fix: holds longer and comes back faster with the `on7_wifi` module |
 | Storage left open at every shutdown | closes cleanly with the `on7-fecha.sh` script |
+| Background apps filling the RAM | moved to ZRAM by the `on7-comprime.sh` script; time spent waiting for storage fell from 5.9% to 3.6% |
+| The On7 as a screen for another phone (scrcpy) | steady delay of about 75 ms instead of growing up to 190, and multi-touch, with the `scrcpy-sem-fila` module |
 
 ## Versions on the test device
 
@@ -37,9 +52,11 @@ The guides and code comments are in Brazilian Portuguese:
 
 - [Kernel changes](docs/kernel.md)
 - [64-bit camera](docs/camera.md)
-- [Android tweaks](docs/celular.md)
-- [Storage: shutdown and read-only `/data`](docs/armazenamento.md)
 - [Installing and reverting](docs/instalar.md)
+- [Android tweaks](docs/celular.md)
+- [Memory: ZRAM and background apps](docs/memoria.md)
+- [Storage: shutdown, battery and read-only `/data`](docs/armazenamento.md)
+- [Scrcpy without the queue](docs/scrcpy.md)
 
 ## Folders
 
@@ -49,8 +66,8 @@ The guides and code comments are in Brazilian Portuguese:
 - `twrp64/`: test image that chooses between Android and TWRP with Volume Up
 - `hibrido/`: scripts that add the 64-bit parts to Android; the parts are in the release package
 - `modulos/`: Magisk modules for the camera, the torch, Wi-Fi and for freeing RAM
-- `lsposed/`: template for an LSPosed module that makes an app write less
-- `celular/`: `/data/adb/service.d` scripts: ZRAM, read-ahead, app autostart, folder in RAM, logging off, clean storage shutdown, overnight compilation, and wear and weak-battery alerts
+- `lsposed/`: LSPosed modules, one that fixes scrcpy and a template that makes an app write less; `compila.sh` builds both
+- `celular/`: `/data/adb/service.d` scripts: ZRAM, background apps, read-ahead, app autostart, folder in RAM, logging off, clean storage shutdown, overnight compilation, and wear and weak-battery alerts
 - `medidas/`: tools to measure storage reads and writes, read the chip block by block, test the battery and measure Wi-Fi response
 
 ## Building the kernel
@@ -58,7 +75,7 @@ The guides and code comments are in Brazilian Portuguese:
 You need Android's GCC 4.9 (`aarch64-linux-android-4.9`).
 
 ```sh
-kernel/prepara.sh
+kernel/prepara.sh       # fetches the base, applies the patches and verifies the result
 cd kernel
 GCC64=/path/to/gcc ./mk.sh msm8916_sec_defconfig VARIANT_DEFCONFIG=msm8916_sec_o7lte_swaopen_defconfig SELINUX_DEFCONFIG=selinux_defconfig
 GCC64=/path/to/gcc ./mk.sh -j4 Image.gz
@@ -70,11 +87,23 @@ The camera libraries and the 64-bit graphics driver belong to Samsung and Qualco
 
 The ROM is not included either: get it from [creeperxyz86's page](https://github.com/creeperxyz86/releases_o7prolte/releases/tag/17.1-beta).
 
-Prebuilt images are in the Releases, outside the git history. To rebuild them, place these in `imagens/`:
+Prebuilt images are in the Releases, outside the git history. To rebuild them, place these in `imagens/`, along with the `SHA256SUMS` of that release, and run `python3 imagens/montar.py`:
 
 - `boot-original.img` and `recovery-original.img`
 - `lk2nd-msm8916.img`
 - `teste-arm64.img`: lk2nd in the first 512 KB, followed by the Android boot image with the arm64 kernel
+
+## Tests
+
+The riskiest scripts have tests, which also cover truncated files, lack of space and interruptions halfway:
+
+| Test | Where it runs |
+|---|---|
+| `hibrido/testes/instalar.sh`, `kernel/testes/prepara.sh`, `celular/testes/computador.sh` | on any Linux machine |
+| `imagens/testes/grava.sh` | on the phone, on fake partitions in RAM |
+| `celular/testes/desligamento.sh`, `modulos/testes/instaladores.sh` | on the phone, in fake folders |
+
+The top of each file says how to run it.
 
 ## Contributors
 
