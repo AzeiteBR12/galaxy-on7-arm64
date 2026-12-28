@@ -1,0 +1,59 @@
+From 4ebbbaf4171345dc55037d9458a4e01b404f6fc6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 12:21:20 -0300
+Subject: [PATCH] process_reclaim: conserta a compressao dos apps em segundo
+ plano
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+O CONFIG_PROCESS_RECLAIM deveria mandar para a ZRAM a memória dos apps em
+segundo plano quando falta RAM, mas nunca funcionou neste kernel:
+
+- mm/process_reclaim.c: skip_reclaim começa em 0, e atomic_dec_and_test() só
+  dá verdadeiro quando o contador chega a 0. Ele ia para -1 e a rotina nunca
+  era chamada; reclaim_avg_efficiency continuava em 0 depois de 14 horas
+- fs/proc/task_mmu.c: nr_to_reclaim é int, e ~0 vale -1. Cada escrita em
+  /proc/PID/reclaim parava depois de 32 páginas (128 KB)
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ fs/proc/task_mmu.c   | 3 ++-
+ mm/process_reclaim.c | 7 ++++++-
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/fs/proc/task_mmu.c b/fs/proc/task_mmu.c
+index 3c53e874..3a8cd831 100644
+--- a/fs/proc/task_mmu.c
++++ b/fs/proc/task_mmu.c
+@@ -1370,7 +1370,8 @@ static ssize_t reclaim_write(struct file *file, const char __user *buf,
+ 	reclaim_walk.mm = mm;
+ 	reclaim_walk.pmd_entry = reclaim_pte_range;
+ 
+-	rp.nr_to_reclaim = ~0;
++	/* nr_to_reclaim é int: ~0 vale -1 e parava depois de 32 páginas */
++	rp.nr_to_reclaim = INT_MAX;
+ 	rp.nr_reclaimed = 0;
+ 	reclaim_walk.private = &rp;
+ 
+diff --git a/mm/process_reclaim.c b/mm/process_reclaim.c
+index f9f34f29..166bdbf2 100644
+--- a/mm/process_reclaim.c
++++ b/mm/process_reclaim.c
+@@ -229,7 +229,12 @@ static int vmpressure_notifier(struct notifier_block *nb,
+ 	if (!current_is_kswapd())
+ 		return 0;
+ 
+-	if (!atomic_dec_and_test(&skip_reclaim))
++	/*
++	 * skip_reclaim começa em 0 e só é positivo enquanto a eficiência
++	 * está baixa. Com atomic_dec_and_test() ele ia de 0 para -1 e nunca
++	 * mais voltava a zero, então a compressão nunca era chamada.
++	 */
++	if (atomic_dec_if_positive(&skip_reclaim) >= 0)
+ 		return 0;
+ 
+ 	if ((pressure >= pressure_min) && (pressure < pressure_max))
+-- 
+2.53.0
+

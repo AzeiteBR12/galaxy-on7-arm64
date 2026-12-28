@@ -57,3 +57,27 @@ Com o GNU make 4.3 ou mais novo, o `#` dentro de funções mudou de tratamento, 
 ## Patch 3: câmera
 
 Veja [camera.md](camera.md).
+
+## Patches opcionais
+
+Ficam em `kernel/patches-opcionais/`, e o `prepara.sh` não os aplica. **Os dois compilam, mas ainda não rodaram no aparelho.** Para usar um deles:
+
+```sh
+cd kernel/src
+git am ../patches-opcionais/<arquivo>
+```
+
+### Compressão dos apps em segundo plano
+
+O kernel tem uma peça (`CONFIG_PROCESS_RECLAIM`) que manda para a ZRAM a memória dos apps em segundo plano quando falta RAM. Ela nunca funcionou, por dois erros:
+
+- **`mm/process_reclaim.c`**: um contador que começa em 0 era diminuído antes do teste e nunca mais voltava a zero, então a rotina nunca era chamada. Depois de 14 horas com pouca RAM livre, `reclaim_avg_efficiency` continuava em 0.
+- **`fs/proc/task_mmu.c`**: o limite de páginas, `~0`, vale -1 num `int`. Cada escrita em `/proc/PID/reclaim` parava depois de 128 KB.
+
+O mecanismo em si funciona: percorrendo a memória de um app em pedaços de 128 KB, sem o patch, 146 MB foram para a ZRAM em 3 segundos.
+
+### ext4: reler antes de acusar erro (paliativo)
+
+`ll_rw_block()` não lê o bloco se outro processo já travou o buffer. Quem chamou pode concluir que o disco falhou e, com `errors=remount-ro`, isso trava a partição em somente leitura. O patch relê o bloco com o buffer travado, e só uma falha de verdade vira erro.
+
+É um paliativo: não evita uma gravação perdida, que foi o defeito visto em [armazenamento.md](armazenamento.md), nem conserta um chip que falha.
