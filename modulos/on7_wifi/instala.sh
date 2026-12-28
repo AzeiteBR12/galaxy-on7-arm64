@@ -3,13 +3,6 @@
 # se ele não voltar com o limite novo, o instalador desfaz a troca e deixa o módulo desligado.
 # Deixe na mesma pasta: radiocmd, module.prop, service.sh e uninstall.sh. Rode com: su -mm -c "sh /caminho/instala.sh"
 T=$(cd "$(dirname "$0")" && pwd)
-# quem chama pode estar conectado por este mesmo Wi-Fi: o resto corre solto e deixa o resultado num arquivo
-if [ "$1" != solto ]; then
-    setsid sh "$T/instala.sh" solto > "$T/resultado.txt" 2>&1 < /dev/null &
-    echo "O Wi-Fi vai desligar e ligar uma vez. Em 1 minuto, leia $T/resultado.txt"
-    exit
-fi
-
 M=/data/adb/modules/on7_wifi
 A=/system/etc/firmware/wlan/prima/WCNSS_qcom_cfg.ini    # arquivo que o driver lê
 N=$M$A                                                  # cópia com o limite novo
@@ -23,11 +16,21 @@ religa() {
     svc wifi enable; for i in $(seq 20); do sleep 2; ligado && return 0; done; return 1
 }
 
+# o que dá para conferir vem antes de soltar o resto: o erro aparece na hora, e não 1 minuto depois num arquivo
+[ "$(id -u)" = 0 ] || morre "rode como root (su)"
 case "$(getprop ro.product.device)" in o7*) ;; *) morre "este módulo é só para o Galaxy On7 (o7prolte)";; esac
 [ "$(readlink /proc/self/ns/mnt)" = "$(readlink /proc/1/ns/mnt)" ] || morre "rode com su -mm"
 for f in radiocmd module.prop service.sh uninstall.sh; do [ -s "$T/$f" ] || morre "falta $f em $T"; done
+[ "$(head -c 4 "$T/radiocmd" | od -An -tx1 | tr -d ' ')" = 7f454c46 ] || morre "o radiocmd está corrompido: baixe de novo"
 [ "$(grep -cE '^gNeighbor(Lookup|Reassoc)Threshold=[0-9]+$' $A)" = 2 ] || morre "o arquivo do rádio desta ROM não é o esperado"
 ligado || morre "ligue o Wi-Fi e conecte a uma rede antes"
+
+# quem chama pode estar conectado por este mesmo Wi-Fi: o resto corre solto e deixa o resultado num arquivo
+if [ "$1" != solto ]; then
+    setsid sh "$T/instala.sh" solto > "$T/resultado.txt" 2>&1 < /dev/null &
+    echo "O Wi-Fi vai desligar e ligar uma vez. Em 1 minuto, leia $T/resultado.txt"
+    exit
+fi
 
 mkdir -p ${N%/*} && touch $M/disable || morre "não criei $M"    # só vale nos reinícios depois de dar certo aqui
 sed -e "s/^gNeighborLookupThreshold=.*/gNeighborLookupThreshold=$LIMITE/" \
