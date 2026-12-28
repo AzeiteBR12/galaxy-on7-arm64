@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.on7.scrcpyrapido" android:versionCode="6" android:versionName="1.5">
+    <application android:label="On7: scrcpy sem fila" android:hasCode="true">
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposeddescription" android:value="No scrcpy: mostra sempre o quadro mais novo, sem fila; leva o vídeo direto, sem ADB no meio; e acerta o toque com vários dedos." />
+        <meta-data android:name="xposedminversion" android:value="82" />
+        <meta-data android:name="xposedscope" android:value="org.client.scrcpy" />
+    </application>
+</manifest>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.on7.gravamenos">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.on7.gravamenos" android:versionCode="2" android:versionName="1.1">
     <application android:label="On7: grava menos" android:hasCode="true">
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data android:name="xposeddescription" android:value="Faz o app escolhido gravar as preferências no máximo uma vez a cada 5 s." />

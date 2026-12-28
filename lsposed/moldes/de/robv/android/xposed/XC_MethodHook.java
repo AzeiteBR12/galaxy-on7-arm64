@@ -6,7 +6,11 @@ public abstract class XC_MethodHook {
     public static final class MethodHookParam {
         public Object thisObject;
         public Object[] args;
+        public Object getResult() { return null; }
+        public Throwable getThrowable() { return null; }
+        public boolean hasThrowable() { return false; }
         public void setResult(Object r) {}
+        public void setThrowable(Throwable t) {}
     }
     public class Unhook {}
 }
