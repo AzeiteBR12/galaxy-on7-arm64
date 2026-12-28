@@ -7,6 +7,7 @@ for l in open(sys.argv[1],encoding='utf8'):
     if len(x)<4: continue
     if x[1] not in R: O.append(x[1])
     R.setdefault(x[1],[]).append((float(x[0]),int(x[2]),int(x[3])))
+if len(O)<2 or min(len(R[k]) for k in O)<8: sys.exit('leituras insuficientes: o teste não chegou ao fim. As linhas acima, com #, dizem o motivo')
 M={}; print('fase       n   mV: média  mín  máx | mA: média  mín  máx')
 for k in O:
     r=[q for q in R[k] if q[0]>=R[k][0][0]+2.5]; v=[q[1] for q in r]; i=[q[2] for q in r]; M[k]=(s.mean(v),s.mean(i)); print('%-8s %3d   %d  %d  %d | %d  %d  %d'%(k,len(r),s.mean(v),min(v),max(v),s.mean(i),min(i),max(i)))
