@@ -12,7 +12,7 @@ A 64-bit kernel for the Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 41
 |---|---|---|
 | the 64-bit kernel on my On7 | the images from [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) | [Installing](docs/instalar.md) |
 | to open arm64-only apps | the kernel above and the hybrid Android package | [Hybrid Android](docs/instalar.md#android-híbrido) |
-| the camera working inside other apps, and the torch | the module from [v1.3](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.3) | [Camera](docs/camera.md) |
+| the camera working inside other apps, and the torch | the module from [v1.5](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.5) | [Camera](docs/camera.md) |
 | more free RAM | two scripts | [Memory](docs/memoria.md) |
 | fewer writes to storage, and a clean shutdown | the scripts in `celular/` | [Android tweaks](docs/celular.md) and [Storage](docs/armazenamento.md) |
 | the On7 as a screen for another phone, even for games | LSPosed and the module from [v1.4](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.4) | [Scrcpy without the queue](docs/scrcpy.md) (English summary at the top) |
@@ -28,7 +28,7 @@ Each part stands alone, except hybrid Android, which needs the kernel. **Check t
 | TWRP with the arm64 kernel | works |
 | Camera: rear and front photos, flash | works |
 | Camera: video with sound (1080p, 30 fps, rear) | works |
-| Camera: photos and video inside other apps | works with the `on7_lanterna` 3 module |
+| Camera: photos and video inside other apps | works with the `on7_lanterna` 4 module |
 | Torch | turns on instantly with the `on7_lanterna` module |
 | Camera sometimes refusing to open after boot | repaired by the same module |
 | Wi-Fi dropping at half signal | optional fix: holds longer and comes back faster with the `on7_wifi` module |
@@ -44,7 +44,7 @@ Each part stands alone, except hybrid Android, which needs the kernel. **Check t
 | `boot` | `boot-camera.img` from [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) |
 | `recovery` | `recovery-twrp64.img` from v1.0 |
 | 64-bit Android parts | `on7-hibrido-v3.zip` from v1.0; it only fits this ROM |
-| Magisk modules | `on7_ram` 1 and `on7_lanterna` 3; optional: `on7_wifi` 1 and LSPosed 2.2.3 |
+| Magisk modules | `on7_ram` 1 and `on7_lanterna` 4; optional: `on7_wifi` 1 and LSPosed 2.2.3 |
 
 ## Documentation
 

@@ -35,15 +35,38 @@ Mesmo com o kernel certo, em um de três reinícios a câmera traseira e a lante
 
 **Efeito em cadeia.** Nesse mesmo momento, o Android abre a câmera para saber se há flash e guarda a resposta até reiniciar. Com a falha, ele registra "sem flash", e a lanterna para de funcionar mesmo que a câmera volte.
 
+**Às vezes ela abre, mas cega.** Depende de qual arquivo se atrasa:
+
+| Peça | O que acontece |
+|---|---|
+| sensor traseiro (`s5k3l2xx`) ou frontal (`s5k5e3yx`) | aquela câmera se recusa a abrir |
+| `msm_sensor_init` | as duas abrem sem erro, mas sem lente e sem flash, e o app fecha em seguida |
+| `msm_flash` | a traseira funciona, sem flash |
+| `msm_eeprom` e o motor do foco | nada que se note ao abrir |
+
+Nos casos do meio, a biblioteca original guarda os dados errados até o processo acabar. Por isso não basta reiniciar o serviço da câmera: é preciso reiniciar também o `mediaserver`.
+
 **Sinais.**
 
 - no `dmesg`: `camera_check_event_status : event_data status out of bounds`, com `0X10001`
 - no `logcat`: `module_sensor_start_session:1063 failed`
 - em `dumpsys media.camera`: `Has a flash unit: false` na câmera traseira
+- ali também, depois que um app tenta abrir a câmera: `focal-length: 0.00` (o certo é 3.60 na traseira e 1.92 na frontal)
 
 **Correção.** O módulo `on7_lanterna` entra no lugar da biblioteca da câmera e repassa tudo à original. Se a câmera se recusa a abrir, ele reinicia o serviço e tenta de novo, o que leva cerca de 2 segundos. `getprop debug.on7.camera` mostra quantos consertos houve desde que o celular ligou.
 
-**Como reproduzir.** `modulos/on7_lanterna/testes/defeito.sh` esconde o arquivo do sensor traseiro enquanto o serviço liga. Sem o módulo, a câmera é recusada; com ele, abre.
+Se ela abre cega, o módulo, a partir da versão 4, reinicia o serviço da câmera e depois o `mediaserver`. Leva uns 11 segundos, em geral enquanto o celular ainda está ligando, e acontece no máximo duas vezes por partida. `getprop debug.on7.cega` mostra quantas vezes foi preciso.
+
+**Como reproduzir.** Os dois testes escondem por alguns segundos o arquivo de uma peça enquanto o serviço liga. Nenhum abre app nem acende a luz:
+
+- `modulos/on7_lanterna/testes/cega.sh` mostra o que cada câmera informa ao abrir;
+- `modulos/on7_lanterna/testes/partida.sh` imita a partida do celular com o `mediaserver` de verdade.
+
+```sh
+su -mm -c "sh /caminho/partida.sh /caminho/camera.msm8916.so nada msm_sensor_init msm_flash s5k3l2xx sempre:msm_sensor_init"
+```
+
+Com o `msm_sensor_init` atrasado, a versão 3 termina sem flash e a 4 termina com ele. Com `sempre:`, a peça nunca aparece: o módulo tenta duas vezes e para, e a lanterna continua funcionando.
 
 Não se sabe se esta era a causa das falhas no kernel antigo de 32 bits, mas o serviço é o mesmo e o sintoma também.
 
@@ -53,7 +76,7 @@ Não se sabe se esta era a causa das falhas no kernel antigo de 32 bits, mas o s
 
 **Causa.** A maioria dos apps deixa o ZSL desligado, que é o padrão da ROM. Nesse modo, com o sensor a 30 quadros por segundo, o quadro da foto é captado, passa pelo VFE e pelo CPP sem erro, e a biblioteca fechada da câmera não o entrega. No escuro o sensor cai para uns 14 quadros por segundo, e a foto chega. O motivo dentro da biblioteca não foi encontrado, e não se sabe se com o kernel de 32 bits era igual.
 
-**Correção.** O módulo `on7_lanterna` 3 oferece o ZSL ligado quando o app lê os ajustes da câmera; quem o desliga de propósito, como o app de câmera ao filmar, é respeitado. Para fotos de 1920x1080 a memória reservada é quase a mesma. Para 12 MP, sobe para uns 150 MB, como no app de câmera.
+**Correção.** O módulo `on7_lanterna`, desde a versão 3, oferece o ZSL ligado quando o app lê os ajustes da câmera; quem o desliga de propósito, como o app de câmera ao filmar, é respeitado. Para fotos de 1920x1080 a memória reservada é quase a mesma. Para 12 MP, sobe para uns 150 MB, como no app de câmera.
 
 **Como reproduzir.** `modulos/on7_lanterna/testes/foto` tem um programa que pede uma foto como outro app pediria e descarta a imagem. A exposição mínima deixa o sensor a 30 quadros por segundo:
 

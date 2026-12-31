@@ -6,7 +6,8 @@
  *   imagem inteiros só para isso: demora 3 s e gasta bateria enquanto a luz fica acesa;
  * - se a câmera se recusa a abrir, reinicia o serviço dela (qcamerasvr) e tenta de novo. Ao
  *   ligar o celular, esse serviço espera no máximo 500 ms pelo arquivo de cada sensor em /dev;
- *   se o Android demora mais, o sensor fica de fora até o serviço ser reiniciado;
+ *   se o Android demora mais, o sensor fica de fora até o serviço ser reiniciado. Às vezes ela
+ *   abre "cega", sem erro e sem os dados da lente e do flash: também conta como falha;
  * - oferece o ZSL ligado. Com ele desligado, que é o padrão da ROM e o que os apps em geral deixam,
  *   a foto da câmera traseira nunca chega ao app se o sensor está a 30 quadros por segundo (cena clara).
  *
@@ -14,6 +15,7 @@
  */
 typedef unsigned int u32; typedef unsigned short u16;
 extern int open(const char *, int, ...); extern int close(int); extern int write(int, const void *, unsigned);
+extern int read(int, void *, unsigned); extern int __system_property_get(const char *, char *);
 extern int access(const char *, int); extern u32 getuid(void); extern int usleep(u32);
 extern int clock_gettime(int, void *); extern int __system_property_set(const char *, const char *);
 extern void *dlopen(const char *, int); extern void *dlsym(void *, const char *);
@@ -27,7 +29,7 @@ extern int __android_log_print(int, const char *, const char *, ...);
 #define ORIGINAL "/vendor/lib/hw/camera.on7original.so"
 #endif
 enum { INDISPONIVEL, APAGADA, ACESA };              /* torch_mode_status_t */
-enum { EBUSY_ = -16, ENODEV_ = -19, EINVAL_ = -22, ENOSYS_ = -38, EUSERS_ = -87, EIO_ = -5 };
+enum { EBUSY_ = -16, ENODEV_ = -19, EINVAL_ = -22, ENOSYS_ = -38, EUSERS_ = -87, EIO_ = -5, CEGA_ = -61 };
 
 struct cb { void (*disp)(const struct cb *, int, int); void (*torch)(const struct cb *, const char *, int); };
 struct metodos { int (*open)(const void *, const char *, void **); };
@@ -133,6 +135,40 @@ static int fecha(void *d) {
     }
     return EINVAL_;
 }
+/* Se o msm_sensor_init se atrasa, a distância focal vem zerada (a certa é 3.60 na traseira e 1.92 na
+   frontal) e não há flash. Se é o msm_flash, só falta o flash, que a traseira sempre oferece ao abrir. */
+static int cega(struct disp *x, int n) {
+    char *p = ((char *(*)(void *))x->ops->f[LE_PARAMS])(x);
+    int r = p && (strstr(p, "focal-length=0.00") || (n == 0 && !strstr(p, "flash-mode-values=")));
+    if (p && x->ops->f[LE_PARAMS + 1]) ((void (*)(void *, char *))x->ops->f[LE_PARAMS + 1])(x, p);   /* devolve o texto */
+    return r;
+}
+static int tenta(const char *id, void **d) {
+    *d = 0;
+    int r = orig->methods->open(orig, id, d);
+    struct disp *x = *d;
+    if (r || !x || !cega(x, id[0] - '0')) return r;
+    LOG("câmera %s abriu sem a lente ou o flash", id);
+    x->close(x);
+    *d = 0;
+    return CEGA_;
+}
+/* A biblioteca original guarda os dados errados até o processo acabar: depois de reiniciar o serviço da câmera,
+   reinicia também o mediaserver, onde esta biblioteca roda. No máximo duas vezes por partida do celular. */
+static int religa(void) {
+    static char v[92], nome[32];                     /* estáticos: já nascem zerados */
+    int fd = open("/proc/self/cmdline", 0), n = fd < 0 ? 0 : read(fd, nome, sizeof nome - 1);
+    if (fd >= 0) close(fd);
+    __system_property_get("debug.on7.cega", v);
+    if (n < 1 || !strstr(nome, "mediaserver") || v[0] >= '2') return CEGA_;
+    v[0] = v[0] == '1' ? '2' : '1'; v[1] = 0;
+    __system_property_set("debug.on7.cega", v);      /* para conferir depois: quantas vezes precisou */
+    __system_property_set("ctl.restart", "qcamerasvr");
+    usleep(3000000);
+    __system_property_set("ctl.restart", "media");
+    usleep(5000000);                                 /* o init encerra este processo aqui */
+    return CEGA_;
+}
 static int conserta(const char *id, void **d, int r) {
     static int ultimo = -1000, vezes;
     int t[2] = { 0, 0 };
@@ -140,12 +176,12 @@ static int conserta(const char *id, void **d, int r) {
     /* ocupada não é defeito; e com outra câmera em uso, reiniciar o serviço a derrubaria */
     if (r == EBUSY_ || r == EUSERS_ || aberta[0].d || aberta[1].d || t[0] - ultimo < 20) return r;
     ultimo = t[0];
-    LOG("câmera %s não abriu (%d): reiniciando o qcamerasvr", id, r);
+    LOG("câmera %s não abriu direito (%d): reiniciando o qcamerasvr", id, r);
+    if (r == CEGA_) return religa();
     __system_property_set("ctl.restart", "qcamerasvr");
-    for (int i = 0; i < 10 && r; i++) {
+    for (int i = 0; i < 10 && r && r != CEGA_; i++) {
         usleep(i ? 400000 : 900000);
-        *d = 0;
-        r = orig->methods->open(orig, id, d);
+        r = tenta(id, d);
     }
     LOG(r ? "câmera %s continua sem abrir (%d)" : "câmera %s abriu depois do conserto (%d)", id, r);
     /* para conferir depois: getprop debug.on7.camera */
@@ -153,7 +189,7 @@ static int conserta(const char *id, void **d, int r) {
     char v[] = "00 ok"; v[0] += vezes / 10 % 10; v[1] += vezes % 10;
     if (r) { v[3] = 'n'; v[4] = 'o'; }
     __system_property_set("debug.on7.camera", v);
-    return r;
+    return r == CEGA_ ? religa() : r;
 }
 static int abre(const void *m, const char *id, void **d) {
     static int primeira = 1;
@@ -166,11 +202,12 @@ static int abre(const void *m, const char *id, void **d) {
         return falsa(m, d);
     }
     if (n == 0) { if (acesa) led("0"); avisa(INDISPONIVEL); }
-    int r = orig->methods->open(orig, id, d);
+    int r = tenta(id, d);
     if (r) r = conserta(id, d, r);
-    if (!r && !*d) r = ENODEV_;
     p = primeira && n == 0;
     if (p) primeira = 0;
+    if (r == CEGA_ && !p) r = orig->methods->open(orig, id, d);        /* sem conserto: entrega como está, igual à versão 3 */
+    if (!r && !*d) r = ENODEV_;
     if (!r) {
         struct disp *x = *d;
         static struct ops minhas[2];

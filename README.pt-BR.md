@@ -12,7 +12,7 @@ Kernel de 64 bits para o Samsung Galaxy On7 (SM-G600FY, `o7prolte`, Snapdragon 4
 |---|---|---|
 | o kernel de 64 bits no meu On7 | as imagens da [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) | [Instalar](docs/instalar.md) |
 | abrir apps que só existem em arm64 | o kernel acima e o pacote do Android híbrido | [Android híbrido](docs/instalar.md#android-híbrido) |
-| consertar a câmera nos outros apps e a lanterna | o módulo da [v1.3](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.3) | [Câmera](docs/camera.md) |
+| consertar a câmera nos outros apps e a lanterna | o módulo da [v1.5](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.5) | [Câmera](docs/camera.md) |
 | um celular com mais folga de RAM | dois scripts | [Memória](docs/memoria.md) |
 | gravar menos no armazenamento e fechá-lo direito | os scripts de `celular/` | [Ajustes no Android](docs/celular.md) e [Armazenamento](docs/armazenamento.md) |
 | usar o On7 como tela de outro celular, até em jogos | o LSPosed e o módulo da [v1.4](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.4) | [Scrcpy sem fila](docs/scrcpy.md) |
@@ -28,7 +28,7 @@ Cada parte é independente, menos o Android híbrido, que precisa do kernel. **A
 | TWRP com kernel arm64 | funciona |
 | Câmera: fotos com a traseira e a frontal, flash | funciona |
 | Câmera: vídeo com som (1080p, 30 quadros por segundo, traseira) | funciona |
-| Câmera: foto e vídeo dentro de outros apps | funciona, com o módulo `on7_lanterna` 3 |
+| Câmera: foto e vídeo dentro de outros apps | funciona, com o módulo `on7_lanterna` 4 |
 | Lanterna | acende na hora, com o módulo `on7_lanterna` |
 | Câmera que às vezes não abria depois de ligar | consertada pelo mesmo módulo |
 | Wi-Fi que caía com metade do sinal | ajuste opcional: aguenta mais tempo e volta mais rápido com o módulo `on7_wifi` |
@@ -44,7 +44,7 @@ Cada parte é independente, menos o Android híbrido, que precisa do kernel. **A
 | `boot` | `boot-camera.img`, da [v1.0](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.0) |
 | `recovery` | `recovery-twrp64.img`, da v1.0 |
 | Peças de 64 bits do Android | `on7-hibrido-v3.zip`, da v1.0; só serve para essa ROM |
-| Módulos do Magisk | `on7_ram` 1 e `on7_lanterna` 3; opcionais: `on7_wifi` 1 e LSPosed 2.2.3 |
+| Módulos do Magisk | `on7_ram` 1 e `on7_lanterna` 4; opcionais: `on7_wifi` 1 e LSPosed 2.2.3 |
 
 ## Documentação
 

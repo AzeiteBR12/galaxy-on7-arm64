@@ -10,7 +10,7 @@ Só para o SM-G600FY com bootloader G600FYVJU1BPL3 e a ROM [lineage-17.1-2026101
 | experimentar esse kernel pelo recovery, sem trocar o `boot` | `recovery-camera.img` | v1.0 |
 | ter o TWRP com kernel de 64 bits | `recovery-twrp64.img` | v1.0 |
 | abrir apps que só existem em arm64 | `on7-hibrido-v3.zip` | v1.0 |
-| consertar a câmera nos outros apps e a lanterna | `on7_lanterna-v3.zip` | [v1.3](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.3) |
+| consertar a câmera nos outros apps e a lanterna | `on7_lanterna-v4.zip` | [v1.5](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.5) |
 | segurar o Wi-Fi com sinal fraco (opcional) | `on7_wifi-v1.zip` | [v1.2](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.2) |
 | usar o On7 como tela de outro celular, com o [scrcpy](scrcpy.md) (opcional) | `scrcpy-sem-fila-v1.5.apk` | [v1.4](https://github.com/AzeiteBR12/galaxy-on7-arm64/releases/tag/v1.4) |
 | liberar uns 100 MB de RAM | `on7sempin.apk`, com os arquivos de `modulos/on7_ram/` | v1.0 |
